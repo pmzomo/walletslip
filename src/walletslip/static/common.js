@@ -72,6 +72,9 @@ export async function post(url, body, signal) {
   return response;
 }
 
+export const bankSource = () => ['. Exchange rates by the Central Bank of Kenya, from ',
+  h('a', { href: 'https://frankfurter.dev', rel: 'noopener' }, 'Frankfurter')];
+
 // The statement as a printable document. The Make and Check pages both use it.
 export function renderStatement(target, payload, { signed, fingerprint }) {
   const { totals, currency } = payload;
@@ -106,11 +109,16 @@ export function renderStatement(target, payload, { signed, fingerprint }) {
           row.label && h('small', {}, `Label: ${row.label}`)),
         h('td', {}, senders(row.senders)),
         h('td', { class: 'num' }, `${group(row.amount)} ${row.asset}`),
-        h('td', { class: 'num' }, group(shortPrice(row.price)), h('small', {}, `at ${row.price_at.slice(11, 16)} UTC`)),
+        h('td', { class: 'num' }, group(shortPrice(row.price)), h('small', {}, `at ${row.price_at.slice(11, 16)} UTC`),
+          row.rate && h('small', {}, `${group(shortPrice(row.usd_price))} USD x ${group(row.rate)}`),
+          row.rate && h('small', {}, `rate for ${row.rate_day}`)),
         h('td', { class: 'num' }, money(row.value, currency))))))),
     h('p', { class: 'source' }, 'Price data by ',
       h('a', { href: 'https://www.coingecko.com?utm_source=walletslip&utm_medium=referral', rel: 'noopener' },
-        'CoinGecko'), '. Each payment uses the recorded price closest to when it arrived.'),
+        'CoinGecko'), currency === 'kes' ? bankSource() : '',
+      '. Each payment uses the recorded price closest to when it arrived.',
+      currency === 'kes' ? ' KES values use the rate for that day in Nairobi, or the last rate before a weekend '
+        + 'or holiday.' : ''),
     h('p', { class: 'hint' }, 'The name and labels were typed by the wallet\'s owner, and nobody has checked them. This '
       + 'statement shows what the wallet received. It does not prove who paid, why they paid, or that the owner has '
       + 'no other income. It is not tax advice.'));

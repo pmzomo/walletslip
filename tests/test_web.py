@@ -95,7 +95,7 @@ def test_unexpected_errors_never_show_details_or_hang(client, reader, monkeypatc
         assert last == events[0] and 'Nothing was saved' in last['error'] and 'secret-path' not in str(events)
 
 
-@pytest.mark.parametrize('change', [{'wallet': 'x'}, {'own_wallets': ['x']}, {'currency': 'kes'}, {'first': ''},
+@pytest.mark.parametrize('change', [{'wallet': 'x'}, {'own_wallets': ['x']}, {'currency': 'ugx'}, {'first': ''},
                                     {'last': '2026-12-02'}, {'wallet': 'x' * 101}, {'own_wallets': ['a'] * 6},
                                     {'wallet': None}])
 def test_bad_scans_are_refused_before_reading_solana(client, rpc, change):
@@ -125,8 +125,9 @@ def test_busy_prices_say_to_try_again(client, rpc, gecko):
 
 
 def test_today_only_currencies(client):
-    assert client.get('/api/rate/kes').json() == {'code': 'kes', 'per_usd': '129.2'}
-    assert client.get('/api/rate/usd').status_code == 422
+    assert client.get('/api/rate/ugx').json() == {'code': 'ugx', 'per_usd': '3700'}
+    for code in ('usd', 'kes'):
+        assert client.get(f'/api/rate/{code}').status_code == 422
     options = client.get('/api/options').json()
     assert options['currencies'] == CURRENCIES and options['today_only'] == TODAY_ONLY
     assert not set(CURRENCIES) & set(TODAY_ONLY) and len(options['assets']) == len(ASSETS)
@@ -247,7 +248,7 @@ def test_the_key_is_never_sent_to_the_browser(reader, rpc, store, gecko, monkeyp
     prices = CoinGecko(store, 'very-secret-key', 'pro', gecko, lambda s: None, lambda: NOW)
     client = TestClient(create_app(Settings(cache=':memory:', coingecko_key='very-secret-key',
                                             coingecko_plan='pro'), reader, prices))
-    seen = ''.join(client.get(p).text for p in ('/', '/verify', '/how', '/api/options', '/api/rate/kes', '/healthz'))
+    seen = ''.join(client.get(p).text for p in ('/', '/verify', '/how', '/api/options', '/api/rate/ugx', '/healthz'))
     assert 'very-secret-key' not in seen and client.get('/api/options').json()['full_history'] is True
 
 

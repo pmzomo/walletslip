@@ -1,4 +1,4 @@
-import { $, cents, explorer, fromCents, group, h, money, post, renderStatement, senders, shortPrice, showAlert, when }
+import { $, bankSource, cents, explorer, fromCents, group, h, money, post, renderStatement, senders, shortPrice, showAlert, when }
   from './common.js';
 import { connectWallet, signMessage } from './wallet.js';
 
@@ -147,6 +147,8 @@ function row(payment) {
         + `${scan.currency.toUpperCase()} at ${payment.price_at.slice(11, 16)} UTC, `
         + (gap ? `${gap} ${gap === 1 ? 'minute' : 'minutes'} from the payment` : 'when the payment arrived'))
         : h('p', { class: 'warn' }, payment.price_problem),
+      payment.rate && h('p', { class: 'hint' }, `${group(shortPrice(payment.usd_price))} USD x ${group(payment.rate)} `
+        + `(Central Bank of Kenya rate for ${payment.rate_day})`),
       payment.note && h('p', { class: 'warn' }, payment.note),
       payment.reason && h('p', { class: 'warn' }, payment.reason),
       label));
@@ -166,6 +168,7 @@ function renderReview() {
       + 'worth exactly 1. '), depegged[0].note, ' We used the real price, not a guess.'))] : []),
     ...(unpriced.length ? [h('div', { class: 'callout' }, h('p', {}, h('strong', {}, `${unpriced.length} not priced. `),
       'We never guess a price, so you cannot add these to your statement.'))] : []));
+  $('#rate-source').replaceChildren(...(scan.currency === 'kes' ? bankSource() : []));
   $('#likely').replaceChildren(...(likely.length ? likely.map(row)
     : [h('li', { class: 'empty' }, 'No likely payments in this period. Try other dates.')]));
   $('#unsure-box').hidden = !unsure.length;
@@ -239,7 +242,7 @@ function renderExtras(payload) {
   }
   box.append(h('p', { class: 'source' }, 'Price data by ',
     h('a', { href: 'https://www.coingecko.com?utm_source=walletslip&utm_medium=referral', rel: 'noopener' },
-      'CoinGecko')));
+      'CoinGecko'), payload.currency === 'kes' ? bankSource() : ''));
   $('#extras').replaceChildren(box);
 }
 
@@ -300,10 +303,13 @@ export function csvCell(value) {
 function saveCsv() {
   const { payload } = made;
   const currency = payload.currency.toUpperCase();
+  const kes = payload.currency === 'kes';
   const rows = [['Received (UTC)', 'Label', 'From', 'Asset', 'Amount', `Price (${currency})`, 'Price time (UTC)',
-    `Value (${currency})`, 'Price source', 'Transaction'],
+    `Value (${currency})`, 'Price source', 'Transaction',
+    ...(kes ? ['Price (USD)', 'CBK rate (KES for 1 USD)', 'CBK rate date'] : [])],
   ...payload.payments.map((p) => [p.received_at, p.label, p.senders.join(' '), p.asset, p.amount, p.price,
-    p.price_at, p.value, 'CoinGecko', p.signature]),
+    p.price_at, p.value, payload.price_source, p.signature,
+    ...(kes ? [p.usd_price, p.rate, p.rate_day] : [])]),
   ['Total', '', '', '', '', '', '', payload.totals.value, '', '']];
   save(fileName('csv'), 'text/csv;charset=utf-8', `﻿${rows.map((r) => r.map(csvCell).join(',')).join('\r\n')}`);
 }

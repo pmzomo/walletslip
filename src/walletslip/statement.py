@@ -19,7 +19,8 @@ from solders.pubkey import Pubkey
 from solders.signature import Signature
 
 from .assets import BY_SYMBOL, CURRENCIES, Asset
-from .prices import MAX_GAP, CoinGecko, PricePoint, PriceUnavailable
+from .fx import Valuer
+from .prices import MAX_GAP, PricePoint, PriceUnavailable
 from .solana import PAYMENT, REASONS, Payment, Reader, SolanaError, clean_address
 
 FORMAT = 'walletslip-statement'
@@ -29,8 +30,10 @@ MAX_DAYS = 366
 CENT = Decimal('0.01')
 PRICE_TOLERANCE = Decimal('0.01')  # CoinGecko can correct old prices slightly, so up to 1% difference is accepted
 SOURCE = 'CoinGecko'
+KES_SOURCE = 'CoinGecko and the Central Bank of Kenya'
 PAYMENT_KEYS = {'signature', 'asset', 'mint', 'amount', 'received_at', 'senders', 'label', 'price', 'price_at',
                 'value'}
+KES_KEYS = {'usd_price', 'rate', 'rate_day'}  # how a KES price was worked out
 PAYLOAD_KEYS = {'format', 'version', 'network', 'wallet', 'name', 'currency', 'period', 'price_source', 'payments',
                 'totals', 'created_at'}
 
@@ -111,6 +114,17 @@ def peg_note(asset: Asset, currency: str, price: Decimal) -> str:
     return f'{asset.symbol} was worth {price.quantize(Decimal("0.0001"))} {currency.upper()} then, not 1.'
 
 
+def source_for(currency: str) -> str:
+    return KES_SOURCE if currency == 'kes' else SOURCE
+
+
+def note_for(asset: Asset, currency: str, point: PricePoint) -> str:
+    """In KES, a US dollar stablecoin is compared with the US dollar."""
+    if point.usd_price is not None:
+        return peg_note(asset, 'usd', point.usd_price)
+    return peg_note(asset, currency, point.price)
+
+
 def totals(payments: Iterable[dict[str, Any]]) -> dict[str, Any]:
     amounts: dict[str, Decimal] = defaultdict(Decimal)
     values: dict[str, Decimal] = defaultdict(Decimal)
@@ -159,7 +173,7 @@ def signature_ok(payload: dict[str, Any], signature: str) -> bool:
 
 
 # ------------------------------------------------------------------------------------- building
-def build(reader: Reader, prices: CoinGecko, *, wallet: str, first: str, last: str, currency: str,
+def build(reader: Reader, prices: Valuer, *, wallet: str, first: str, last: str, currency: str,
           selected: list[dict[str, Any]], name: str = '', today: date | None = None,
           now: datetime | None = None) -> dict[str, Any]:
     """`selected` is [{'id': '<signature>:<symbol>', 'label': '...'}]. Amounts, times and prices are never taken from
@@ -191,8 +205,10 @@ def build(reader: Reader, prices: CoinGecko, *, wallet: str, first: str, last: s
                      'amount': plain(asset.amount(payment.atomic)), 'received_at': iso(payment.received_at),
                      'senders': list(payment.senders), 'label': label, 'price': plain(point.price),
                      'price_at': iso(point.at), 'value': str(value_of(asset, payment.atomic, point))})
+        if point.usd_price is not None and point.rate is not None:
+            rows[-1].update(usd_price=plain(point.usd_price), rate=plain(point.rate), rate_day=point.rate_day)
     payload = {'format': FORMAT, 'version': VERSION, 'network': 'solana-mainnet', 'wallet': wallet, 'name': name,
-               'currency': currency, 'period': {'from': first, 'to': last}, 'price_source': SOURCE,
+               'currency': currency, 'period': {'from': first, 'to': last}, 'price_source': source_for(currency),
                'payments': rows, 'totals': totals(rows),
                'created_at': (now or datetime.now(UTC)).strftime('%Y-%m-%dT%H:%M:%SZ')}
     return {'payload': payload, 'fingerprint': fingerprint(payload), 'message': message(payload)}
@@ -223,7 +239,9 @@ def parse_document(document: object) -> tuple[dict[str, Any], str]:
     if payload['format'] != FORMAT or payload['version'] != VERSION or isinstance(payload['version'], bool):
         raise StatementError('This statement was made with a different version of WalletSlip.')
     try:
-        _need(payload['network'] == 'solana-mainnet' and payload['price_source'] == SOURCE)
+        _need(payload['network'] == 'solana-mainnet' and isinstance(payload['currency'], str))
+        _need(payload['price_source'] == source_for(payload['currency']))
+        kes = payload['currency'] == 'kes'
         _need(clean_address(payload['wallet']) == payload['wallet'])
         _need(clean_text(payload['name'], 80) == payload['name'] and payload['currency'] in CURRENCIES)
         _need(set(payload['period']) == {'from', 'to'})
@@ -233,14 +251,17 @@ def parse_document(document: object) -> tuple[dict[str, Any], str]:
         _need(isinstance(rows, list) and 0 < len(rows) <= MAX_PAYMENTS)
         seen = set()
         for row in rows:
-            _need(isinstance(row, dict) and set(row) == PAYMENT_KEYS and _is_signature(row['signature']))
+            _need(isinstance(row, dict) and set(row) == PAYMENT_KEYS | (KES_KEYS if kes else set()))
+            _need(_is_signature(row['signature']))
             asset = BY_SYMBOL[row['asset']]
             _need(row['mint'] == asset.mint and clean_text(row['label'], 80) == row['label'])
             _need(isinstance(row['senders'], list) and len(row['senders']) <= 64)
             _need(all(clean_address(s) == s for s in row['senders']))
             _need(start <= from_iso(row['received_at']) < end)
             from_iso(row['price_at'])
-            for field in ('amount', 'price', 'value'):
+            if kes:
+                _need(date.fromisoformat(row['rate_day']).isoformat() == row['rate_day'])
+            for field in ('amount', 'price', 'value', *(('usd_price', 'rate') if kes else ())):
                 _need(number(row[field]) >= 0)
             key = row['signature'], row['asset']
             _need(key not in seen)
@@ -254,7 +275,7 @@ def _result(name: str, status: str, detail: str) -> dict[str, str]:
     return {'name': name, 'status': status, 'detail': detail}
 
 
-def verify(reader: Reader, prices: CoinGecko, document: object) -> dict[str, Any]:
+def verify(reader: Reader, prices: Valuer, document: object) -> dict[str, Any]:
     """Repeat every step. `overall` is verified, problem or incomplete (something could not be checked)."""
     payload, signature = parse_document(document)
     rows, checks = payload['payments'], []
@@ -314,25 +335,35 @@ def verify(reader: Reader, prices: CoinGecko, document: object) -> dict[str, Any
     off, unpriced = 0, 0
     for row in rows:
         when, at = from_iso(row['received_at']), from_iso(row['price_at'])
-        price = number(row['price'])
+        price, kes = number(row['price']), payload['currency'] == 'kes'
         if abs(at - when) > MAX_GAP or money(number(row['amount']) * price) != number(row['value']):
             off += 1
             continue
+        if kes and price != number(row['usd_price']) * number(row['rate']):
+            off += 1
+            continue
         try:
-            real_price = prices.price_at(BY_SYMBOL[row['asset']].coin_id, payload['currency'], when).price
+            real = prices.price_at(BY_SYMBOL[row['asset']].coin_id, payload['currency'], when)
         except PriceUnavailable:
             unpriced += 1
             continue
-        if abs(real_price - price) > real_price * PRICE_TOLERANCE:
+        # In KES, check the dollar price and the rate too. Otherwise, one mistake could hide another.
+        pairs = [(price, real.price)]
+        if kes:
+            pairs += [(number(row['usd_price']), real.usd_price), (number(row['rate']), real.rate)]
+        if any(abs(found - claimed) > found * PRICE_TOLERANCE for claimed, found in pairs) \
+                or (kes and row['rate_day'] != real.rate_day):
             off += 1
+    source = ('CoinGecko\'s price and the Central Bank of Kenya rate' if payload['currency'] == 'kes'
+              else 'CoinGecko\'s price at the time')
     if off:
-        checks.append(_result('Values', 'fail', f'{off} of {len(rows)} values do not match CoinGecko\'s price at the '
-                                                'time, or were worked out wrongly.'))
+        checks.append(_result('Values', 'fail', f'{off} of {len(rows)} values do not match {source}, or were '
+                                                'worked out wrongly.'))
     elif unpriced:
-        checks.append(_result('Values', 'unknown', f'{unpriced} of {len(rows)} prices could not be checked now.'))
+        checks.append(_result('Values', 'unknown', f'{unpriced} of {len(rows)} prices or rates could not be checked '
+                                                   'now.'))
     else:
-        checks.append(_result('Values', 'pass', f'All {len(rows)} values match CoinGecko\'s price at the time, within '
-                                                '1%.'))
+        checks.append(_result('Values', 'pass', f'All {len(rows)} values match {source}, within 1%.'))
 
     if payload['totals'] == totals(rows):
         checks.append(_result('Totals', 'pass', 'The totals add up.'))
@@ -350,5 +381,5 @@ def verify(reader: Reader, prices: CoinGecko, document: object) -> dict[str, Any
             'by_sender': by_sender}
 
 
-__all__ = ['PAYMENT', 'REASONS', 'StatementError', 'build', 'fingerprint', 'message', 'parse_document', 'peg_note',
-           'period', 'plain', 'signature_ok', 'totals', 'value_of', 'verify']
+__all__ = ['PAYMENT', 'REASONS', 'StatementError', 'build', 'fingerprint', 'message', 'note_for', 'parse_document',
+           'peg_note', 'period', 'plain', 'signature_ok', 'totals', 'value_of', 'verify']

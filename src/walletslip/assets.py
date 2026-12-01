@@ -38,12 +38,18 @@ ASSETS = (
 BY_SYMBOL = {asset.symbol: asset for asset in ASSETS}
 BY_MINT = {asset.mint: asset for asset in ASSETS if asset.mint}
 
-# CoinGecko has price history in these currencies, so payments can be valued in them.
+# Payments can be valued in these. CoinGecko has price history for all except KES, which also uses daily rates from
+# the Central Bank of Kenya (see fx.py).
 CURRENCIES = {
     'usd': 'US dollar', 'eur': 'Euro', 'gbp': 'British pound', 'ngn': 'Nigerian naira', 'zar': 'South African rand',
     'inr': 'Indian rupee', 'php': 'Philippine peso', 'brl': 'Brazilian real', 'cad': 'Canadian dollar',
-    'aud': 'Australian dollar',
+    'aud': 'Australian dollar', 'kes': 'Kenyan shilling',
 }
-# CoinGecko has only today's rate for these. They are shown for reference and never used to value a payment.
-TODAY_ONLY = {'kes': 'Kenyan shilling', 'ugx': 'Ugandan shilling', 'ghs': 'Ghanaian cedi', 'etb': 'Ethiopian birr',
+# Payments worth less than this are often spam, so they are never selected automatically. Each is roughly 0.10 US
+# dollars. It does not need to be exact, because people can still choose these payments.
+DUST = {'usd': Decimal('0.10'), 'eur': Decimal('0.10'), 'gbp': Decimal('0.10'), 'ngn': Decimal(150),
+        'zar': Decimal(2), 'inr': Decimal(9), 'php': Decimal(6), 'brl': Decimal('0.50'), 'cad': Decimal('0.15'),
+        'aud': Decimal('0.15'), 'kes': Decimal(13)}
+# We only have today's rate for these. They are shown for reference and never used to value a payment.
+TODAY_ONLY = {'ugx': 'Ugandan shilling', 'ghs': 'Ghanaian cedi', 'etb': 'Ethiopian birr',
               'xof': 'West African CFA franc'}

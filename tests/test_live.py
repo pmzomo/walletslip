@@ -2,6 +2,7 @@
 import os
 import time
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 from chainkit import parse
@@ -9,6 +10,7 @@ from solders.keypair import Keypair
 
 from walletslip import statement
 from walletslip.assets import ASSETS, BY_SYMBOL, CURRENCIES, SOL, TODAY_ONLY
+from walletslip.fx import CentralBank, Valuer
 from walletslip.prices import PriceServiceBusy
 from walletslip.solana import PAYMENT, Reader, _account
 from walletslip.store import Store
@@ -25,7 +27,7 @@ def real():
     load_env_file()
     settings, store = Settings.from_env(), Store()
     return (Reader(settings.rpc_urls, store),
-            CoinGecko(store, settings.coingecko_key, settings.coingecko_plan))
+            Valuer(CoinGecko(store, settings.coingecko_key, settings.coingecko_plan), CentralBank(store)))
 
 
 def patient(func):
@@ -54,7 +56,7 @@ def test_every_token_is_right_on_coingecko(real):
     for asset in ASSETS:
         if asset is SOL:
             continue
-        body = patient(lambda a=asset: prices._get(f'/coins/{a.coin_id}', {
+        body = patient(lambda a=asset: prices.gecko._get(f'/coins/{a.coin_id}', {
             'localization': 'false', 'tickers': 'false', 'market_data': 'false', 'community_data': 'false',
             'developer_data': 'false'}))
         detail = body['detail_platforms']['solana']
@@ -63,9 +65,23 @@ def test_every_token_is_right_on_coingecko(real):
 
 def test_every_currency_is_supported(real):
     _, prices = real
-    assert set(CURRENCIES) <= set(patient(lambda: prices._get('/simple/supported_vs_currencies', {})))
+    assert set(CURRENCIES) - {'kes'} <= set(patient(lambda: prices.gecko._get('/simple/supported_vs_currencies', {})))
     for code in TODAY_ONLY:
         assert patient(lambda c=code: prices.usd_rate_today(c)) > 0
+
+
+def test_past_kes_rates_match_the_central_bank_of_kenya(real):
+    """These come from the bank's own file, except the last two, which come from news reports quoting its rates."""
+    _, prices = real
+    for day, rate in (('2021-02-18', '109.5471'), ('2023-03-10', '128.8882'), ('2024-01-03', '157.3235'),
+                      ('2026-11-05', '129.96'), ('2026-11-26', '130.06')):
+        when = int(datetime.fromisoformat(f'{day}T09:00:00+00:00').timestamp())
+        found = patient(lambda w=when: prices.bank.rate_on(w))
+        assert (found.day, found.rate) == (day, Decimal(rate))
+    saturday = int(datetime(2024, 2, 17, 9, tzinfo=UTC).timestamp())
+    assert patient(lambda: prices.bank.rate_on(saturday)).day == '2024-02-16'
+    point = patient(lambda: prices.price_at('usd-coin', 'kes', int(time.time()) - 30 * 86400))
+    assert point.price == point.usd_price * point.rate and 100 < point.price < 200
 
 
 @pytest.mark.parametrize('days', [1, 20, 200, 360])

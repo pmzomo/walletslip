@@ -45,7 +45,7 @@ def _rows(body: Any) -> list[tuple[str, dict[str, Any]]]:
     return [(key, row) for key, row in body.items() if isinstance(row, dict)] if isinstance(body, dict) else []
 
 
-def _usable(number: Any) -> bool:
+def usable(number: Any) -> bool:
     """A sensible positive number, short enough for a statement (which allows 60 characters)."""
     return (isinstance(number, Decimal) and number.is_finite() and SMALLEST <= number <= LARGEST
             and len(format(number, 'f')) <= 60)
@@ -56,6 +56,9 @@ class PricePoint:
     price: Decimal
     at: int   # Unix time, in seconds, of the recorded price
     gap: int  # seconds between the payment and that price
+    usd_price: Decimal | None = None  # these three are only used for KES (see fx.py)
+    rate: Decimal | None = None
+    rate_day: str | None = None
 
 
 class CoinGecko:
@@ -120,7 +123,7 @@ class CoinGecko:
             if not isinstance(rows, list):
                 raise PriceUnavailable('CoinGecko sent an answer we could not read.')
             points = sorted([int(row[0]) // 1000, str(row[1])] for row in rows
-                            if isinstance(row, list) and len(row) == 2 and _usable(row[0]) and _usable(row[1]))
+                            if isinstance(row, list) and len(row) == 2 and usable(row[0]) and usable(row[1]))
             settled = (number + 1) * WINDOW + MARGIN < now - SETTLED_AFTER
             if points:
                 self.store.put(key, points, 600 if not settled else DAY if cut else 30 * DAY)
@@ -154,7 +157,7 @@ class CoinGecko:
             if cached is None:
                 body = self._get('/simple/price', {'ids': ids, 'vs_currencies': currency, 'precision': 'full'})
                 cached = {coin: str(row[currency]) for coin, row in _rows(body)
-                          if coin in coin_ids and _usable(row.get(currency))}
+                          if coin in coin_ids and usable(row.get(currency))}
                 self.store.put(key, cached, 120)
         return {coin: Decimal(price) for coin, price in cached.items()}
 
@@ -166,7 +169,7 @@ class CoinGecko:
             if rates is None:
                 body = self._get('/exchange_rates', {})
                 rates = {name: str(row['value']) for name, row in _rows(dict(_rows(body)).get('rates'))
-                         if row.get('type') == 'fiat' and _usable(row.get('value'))}
+                         if row.get('type') == 'fiat' and usable(row.get('value'))}
                 self.store.put('rates:1', rates, 600)
         if code not in rates or 'usd' not in rates:
             raise PriceUnavailable('CoinGecko has no rate for this currency today.')

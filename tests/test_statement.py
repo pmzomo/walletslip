@@ -11,12 +11,11 @@ from solders.keypair import Keypair
 
 from walletslip import statement
 from walletslip.assets import BY_SYMBOL
-from walletslip.prices import CoinGecko
 from walletslip.solana import SolanaError
 from walletslip.statement import StatementError
 from walletslip.store import Store
 
-from .conftest import NOW, TODAY, address, fast_reader, sign, ts
+from .conftest import NOW, TODAY, address, fast_reader, fresh_prices, sign, ts
 
 DAY = ts('2026-11-10T09:30:00')
 
@@ -43,9 +42,7 @@ def signed(reader, prices, rpc, owner):
 
 def fresh(rpc, gecko):
     """Another person's computer, with nothing cached."""
-    store = Store()
-    return (fast_reader(rpc, store),
-            CoinGecko(store, session=gecko, sleep=lambda s: None, clock=lambda: NOW))
+    return fast_reader(rpc, Store()), fresh_prices(gecko)
 
 
 def status(report, name):
@@ -91,7 +88,7 @@ def test_a_missing_price_stops_the_statement(reader, prices, rpc, gecko):
 
 
 @pytest.mark.parametrize('change', [
-    {'currency': 'kes'}, {'currency': 'xyz'}, {'selected': []}, {'first': '2026-12-02', 'last': '2026-12-02'},
+    {'currency': 'ugx'}, {'currency': 'xyz'}, {'selected': []}, {'first': '2026-12-02', 'last': '2026-12-02'},
     {'first': '2026-11-30', 'last': '2026-11-01'}, {'first': '2025-11-01'}, {'first': '2026-11-1'}, {'first': ''},
     {'first': '20261101'}, {'first': '2019-01-01', 'last': '2019-01-02'}, {'name': 'x' * 81},
     {'name': 'Amina‮evil'}, {'name': 'a\x00b'}, {'name': 5}])
@@ -262,7 +259,7 @@ BROKEN = {
         {**d['payload']['payments'][0], 'extra': 1}]}},
     'bad wallet': lambda d: {**d, 'payload': {**d['payload'], 'wallet': 'x'}},
     'hidden characters': lambda d: {**d, 'payload': {**d['payload'], 'name': 'a‮b'}},
-    'kes': lambda d: {**d, 'payload': {**d['payload'], 'currency': 'kes'}},
+    'a currency without past rates': lambda d: {**d, 'payload': {**d['payload'], 'currency': 'ugx'}},
 }
 for _field, _bad in (('amount', '-5'), ('amount', '1e9'), ('amount', 5), ('value', 'NaN'), ('price', '٣'),
                      ('price', '1' * 61), ('mint', 'x'), ('asset', 'DOGE'), ('senders', 'x'), ('senders', ['x']),

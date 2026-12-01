@@ -9,7 +9,6 @@ from collections import defaultdict, deque
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -22,14 +21,14 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
 
 from . import __version__, statement
-from .assets import ASSETS, BY_SYMBOL, CURRENCIES, TODAY_ONLY
+from .assets import ASSETS, BY_SYMBOL, CURRENCIES, DUST, TODAY_ONLY
+from .fx import CentralBank, Valuer
 from .prices import MAX_GAP, CoinGecko, PriceServiceBusy, PriceUnavailable
 from .solana import MAX_TRANSACTIONS, PAYMENT, PUBLIC_SPEED, Reader, SolanaError, clean_address
 from .store import Store
 
 STATIC = Path(__file__).parent / 'static'
 MAX_BODY = 1_000_000
-DUST = Decimal('0.10')  # smaller amounts are often spam, so they are never chosen automatically
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
        "frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'")
 SECURITY = {'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
@@ -191,13 +190,14 @@ class ScanResponse(StreamingResponse):
             self.stopped.set()
 
 
-def priced(prices: CoinGecko, payment, currency: str) -> dict[str, Any]:
+def priced(prices: Valuer, payment, currency: str) -> dict[str, Any]:
     """One line of the review list. If there is no trustworthy price, it says why and gives no value."""
     asset = BY_SYMBOL[payment.symbol]
     row = {'id': payment.id, 'signature': payment.signature, 'asset': asset.symbol,
            'amount': statement.plain(asset.amount(payment.atomic)), 'received_at': statement.iso(payment.received_at),
            'senders': list(payment.senders), 'kind': payment.kind, 'reason': statement.REASONS[payment.kind],
-           'price': None, 'value': None, 'price_at': None, 'price_gap_minutes': None, 'price_problem': '', 'note': ''}
+           'price': None, 'value': None, 'price_at': None, 'price_gap_minutes': None, 'price_problem': '', 'note': '',
+           'usd_price': None, 'rate': None, 'rate_day': None}
     try:
         point = prices.price_at(asset.coin_id, currency, payment.received_at)
     except PriceUnavailable as exc:
@@ -205,14 +205,17 @@ def priced(prices: CoinGecko, payment, currency: str) -> dict[str, Any]:
     else:
         value = statement.value_of(asset, payment.atomic, point)
         row.update(price=statement.plain(point.price), value=str(value), price_at=statement.iso(point.at),
-                   price_gap_minutes=round(point.gap / 60), note=statement.peg_note(asset, currency, point.price))
-        if payment.kind == PAYMENT and value < DUST:
+                   price_gap_minutes=round(point.gap / 60), note=statement.note_for(asset, currency, point))
+        if point.usd_price is not None and point.rate is not None:
+            row.update(usd_price=statement.plain(point.usd_price), rate=statement.plain(point.rate),
+                       rate_day=point.rate_day)
+        if payment.kind == PAYMENT and value < DUST[currency]:
             row['reason'] = 'This is a tiny amount. Scammers often send these.'
     row['suggested'] = payment.kind == PAYMENT and row['value'] is not None and not row['reason']
     return row
 
 
-def worth_today(prices: CoinGecko, rows: list[dict[str, Any]], currency: str) -> dict[str, str]:
+def worth_today(prices: Valuer, rows: list[dict[str, Any]], currency: str) -> dict[str, str]:
     """Today's price of each asset, for comparison. Missing prices are left out."""
     symbols = {row['asset'] for row in rows}
     try:
@@ -223,11 +226,11 @@ def worth_today(prices: CoinGecko, rows: list[dict[str, Any]], currency: str) ->
 
 
 def create_app(settings: Settings | None = None, reader: Reader | None = None,
-               prices: CoinGecko | None = None) -> FastAPI:
+               prices: Valuer | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     store = Store(settings.cache)
     reader = reader or Reader(settings.rpc_urls, store, per_second=settings.rpc_speed)
-    prices = prices or CoinGecko(store, settings.coingecko_key, settings.coingecko_plan)
+    prices = prices or Valuer(CoinGecko(store, settings.coingecko_key, settings.coingecko_plan), CentralBank(store))
     limiter, slots = Limiter(settings.requests_per_minute), threading.BoundedSemaphore(settings.scans_at_once)
 
     @asynccontextmanager

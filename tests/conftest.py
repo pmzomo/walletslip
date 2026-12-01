@@ -3,7 +3,7 @@ import base64
 import itertools
 import json
 import threading
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -13,6 +13,7 @@ from solders.keypair import Keypair
 
 from walletslip import statement
 from walletslip.assets import BY_SYMBOL
+from walletslip.fx import CentralBank, Valuer
 from walletslip.prices import CoinGecko
 from walletslip.solana import Reader
 from walletslip.store import Store
@@ -127,7 +128,8 @@ class FakeGecko:
             return reply({c: {params['vs_currencies']: float(self.base[c])} for c in params['ids'].split(',')})
         if url.endswith('/exchange_rates'):
             return reply({'rates': {'usd': {'type': 'fiat', 'value': 80000.0}, 'kes': {'type': 'fiat',
-                                                                                     'value': 10336000.0}}})
+                                                                                     'value': 10336000.0},
+                                    'ugx': {'type': 'fiat', 'value': 296000000.0}}})
         coin = url.split('/coins/')[1].split('/')[0]
         if params['from'] < self.earliest:
             return reply({'error': {'status': {'error_code': 10012}}}, 401)
@@ -135,6 +137,35 @@ class FakeGecko:
         rows = [f'[{h * HOUR * 1000},{self.special.get((coin, h * HOUR), self.base[coin])}]' for h in hours
                 if h * HOUR not in self.gaps]
         return SimpleNamespace(status_code=200, headers={}, text='{"prices":[' + ','.join(rows) + ']}')
+
+
+class FakeBank:
+    """A requests session that answers like Frankfurter's Central Bank of Kenya rates. There are none at weekends."""
+
+    def __init__(self):
+        self.calls, self.replies, self.missing, self.default, self.rates = [], [], set(), '129.5000', None
+
+    def get(self, url, params, headers, timeout):
+        self.calls.append((url, dict(params)))
+        if self.replies:
+            answer = self.replies.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+        day, last, rows = date.fromisoformat(params['from']), date.fromisoformat(params['to']), []
+        while day <= last:
+            text = day.isoformat()
+            rate = self.rates.get(text) if self.rates is not None else self.default if day.weekday() < 5 else None
+            if rate and text not in self.missing:
+                rows.append(f'{{"date":"{text}","base":"USD","quote":"KES","rate":{rate}}}')
+            day += timedelta(days=1)
+        return reply('[' + ','.join(rows) + ']')
+
+
+def fresh_prices(gecko, bank=None, store=None, sleep=lambda s: None) -> Valuer:
+    store = store or Store()
+    return Valuer(CoinGecko(store, session=gecko, sleep=sleep, clock=lambda: NOW),
+                  CentralBank(store, bank or FakeBank(), sleep, lambda: NOW))
 
 
 def reply(body, status=200, **headers):
@@ -168,8 +199,13 @@ def reader(rpc, store):
 
 
 @pytest.fixture
-def prices(gecko, store, waits):
-    return CoinGecko(store, session=gecko, sleep=waits.append, clock=lambda: NOW)
+def bank():
+    return FakeBank()
+
+
+@pytest.fixture
+def prices(gecko, bank, store, waits):
+    return fresh_prices(gecko, bank, store, waits.append)
 
 
 @pytest.fixture
@@ -188,5 +224,5 @@ def sign(keypair: Keypair, text: str) -> str:
     return base64.b64encode(bytes(keypair.sign_message(text.encode()))).decode()
 
 
-__all__ = ['HOUR', 'NOW', 'TODAY', 'TOKEN_PROGRAM', 'FakeGecko', 'FakeRpc', 'address', 'fast_reader', 'reply',
-           'sign', 'ts']
+__all__ = ['HOUR', 'NOW', 'TODAY', 'TOKEN_PROGRAM', 'FakeBank', 'FakeGecko', 'FakeRpc', 'address', 'fast_reader',
+           'fresh_prices', 'reply', 'sign', 'ts']

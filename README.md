@@ -48,7 +48,7 @@ Every value in a statement comes from CoinGecko. Without it, WalletSlip could on
 |---|---|---|
 | The price when a payment arrived | `/coins/{id}/market_chart/range` | We ask for 30 days at a time (plus 2 hours at each end), because ranges of 2 to 90 days usually have **hourly** prices. Then we use the recorded price closest to the payment. One answer can price many payments, so we save it. |
 | Today's price | `/simple/price` | Only to compare the value then with the value now. It is never part of a statement. |
-| Today's rate for currencies such as the Kenyan shilling | `/exchange_rates` | Only as a reference, and always labelled as today's rate. We do not have past rates for these, so they are never used to value a payment. |
+| Today's rate for currencies such as the Ugandan shilling | `/exchange_rates` | Only as a reference, and always labelled as today's rate. We do not have past rates for these, so they are never used to value a payment. |
 
 - **Prices are never guessed.** We do not average prices or fill gaps. Each price is shown with its time.
 - **Every digit is kept.** We request full precision and use decimal numbers, not floating point. Screens may round a
@@ -59,8 +59,25 @@ Every value in a statement comes from CoinGecko. Without it, WalletSlip could on
 - **It handles problems.** It slows down for CoinGecko's limits, and tries again if CoinGecko is busy. It tells you if a
   date is not in your plan or if CoinGecko refuses the key.
 
-Pages and statements with CoinGecko data say "Price data by CoinGecko", with a link. Spreadsheets list CoinGecko as the
-price source.
+### Kenyan shillings (KES)
+
+CoinGecko does not have price history in KES, so we use two sources:
+
+> KES price = CoinGecko's US dollar price when the payment arrived x the **Central Bank of Kenya (CBK) rate for that day**
+
+- Each payment shows the dollar price, the rate and the rate's date. All three are in the signed statement, and the Check
+  page looks them up again.
+- The day is the day in Nairobi. For weekends and holidays, we use the last rate before that day, up to 7 days earlier.
+  We only do this once a later rate exists. Until then, that day's rate could still be on its way, so we say "not
+  priced". This means the same statement gets the same rate when it is checked later.
+- CBK's rates come from [Frankfurter](https://frankfurter.dev), which is free and needs no key. We only use its CBK data,
+  because its usual KES rate mixes several sources. Saved rates are reused, and Frankfurter only sees the dates we need.
+- On 2 December 2026, we compared Frankfurter with CBK's own file. **All 998 rates from 1 January 2020 to 3 January 2024
+  matched.** CBK's file listed two rates for 2 of those days, and Frankfurter used one of them. The file ends there.
+- These are CBK's indicative rates. A bank or M-Pesa may give you a different rate.
+
+Pages and statements with CoinGecko data say "Price data by CoinGecko", with a link. Spreadsheets list the
+price source. KES values also say where the exchange rates come from.
 
 ## How Solana is used
 
@@ -86,7 +103,7 @@ The Check page does not trust anything in the file. It runs five checks:
 | Wallet approval | Checks that the wallet signed this exact statement |
 | Payments on Solana | Reads every amount, time and sender again |
 | Kind of payment | Looks for swaps, and for transactions the wallet signed itself |
-| Values | Looks up every price again. A difference of up to 1% is allowed, because price history can be corrected |
+| Values | Looks up every price again. For KES, it also checks CBK's rate and its date, which must match. For prices and rates, a difference of up to 1% is allowed, because old figures can be corrected |
 | Totals | Adds everything up again |
 
 The result is **Verified** only if all five checks are completed and pass. If any check fails, it says **Do not rely on
@@ -145,6 +162,7 @@ Without an API key, they can take several minutes.
 |---|---|
 | `src/walletslip/solana.py` | Finds payments and decides what kind each one is |
 | `src/walletslip/prices.py` | Finds CoinGecko prices |
+| `src/walletslip/fx.py` | Finds Central Bank of Kenya rates and works out KES prices |
 | `src/walletslip/statement.py` | Makes and checks statements |
 | `src/walletslip/web.py` | Runs the website and API |
 | `src/walletslip/static/` | Contains the pages. There is no build step |
