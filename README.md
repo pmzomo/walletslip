@@ -54,7 +54,8 @@ Every value in a statement comes from CoinGecko. Without it, WalletSlip could on
 - **Every digit is kept.** We request full precision and use decimal numbers, not floating point. Screens may round a
   price to make it easier to read.
 - **Stablecoins use their real price.** When one is valued in its own currency, we say so if its price was at least 1%
-  away from 1.
+  away from 1. For example, CoinGecko's USDC price at 07:00 UTC on 11 March 2023 was about $0.90. WalletSlip would value
+  1,000 USDC that arrived at 07:20 at about $901, not $1,000. Dates this old need a CoinGecko key with full price history.
 - **It handles problems.** It slows down for CoinGecko's limits, and tries again if CoinGecko is busy. It tells you if a
   date is not in your plan or if CoinGecko refuses the key.
 
