@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import threading
 import time
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -283,6 +284,23 @@ console.log(JSON.stringify([m.group('1234567.50'), m.group('999'), m.group('0.33
     assert json.loads(run.stdout) == ['1,234,567.50', '999', '0.333333', '12,345,678,901,234,567,890.12',
                                       '90071992547410.00', '0.00', '0.05', '1,500.00 USD', '2026-11-10 09:30 UTC',
                                       'Nov 2026']
+
+
+@pytest.mark.skipif(not shutil.which('node'), reason='needs Node.js')
+def test_the_kes_calculation_on_the_page_matches_the_price_shown():
+    """Found by looking at a statement: 150.12 x 129.5 is not the 19,440.99 that was shown."""
+    prices = ['150.123456789', '0.9998', '1', '1234.5', '0.00001234567891', '0.9999999', '99.9999995', '0', '250']
+    script = f'''
+globalThis.document = {{ querySelector: () => null }};
+const m = await import({json.dumps((STATIC / 'common.js').as_uri())});
+console.log(JSON.stringify({json.dumps(prices)}.map(m.workingPrice)));'''
+    run = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, check=False)
+    assert run.returncode == 0, run.stderr
+    shown = json.loads(run.stdout)
+    assert shown == ['150.123457', '0.9998', '1', '1,234.5', '0.0000123457', '1', '100', '0', '250']
+    for text, price in zip(shown, prices, strict=True):
+        worked = Decimal(text.replace(',', '')) * Decimal('155.4706')
+        assert abs(worked - Decimal(price) * Decimal('155.4706')) < Decimal('0.0001')
 
 
 @pytest.mark.skipif(not shutil.which('node'), reason='needs Node.js')

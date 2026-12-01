@@ -195,6 +195,17 @@ def test_todays_kes_comparison_uses_the_newest_rate(prices, bank):
     assert prices.current([], 'kes') == {}
 
 
+@pytest.mark.parametrize('last, ok', [('2026-12-13', True), ('2026-12-12', False)])
+def test_todays_kes_comparison_never_uses_an_old_rate(bank, last, ok):
+    bank.rates = {'2026-12-02': '120', last: '130'}
+    rates = central_bank(bank, ts('2026-12-20T09:00:00'))
+    if ok:
+        assert rates.latest().day == last
+    else:
+        with pytest.raises(PriceUnavailable, match='no recent'):
+            rates.latest()
+
+
 def test_every_currency_has_a_spam_limit_worth_about_ten_us_cents():
     assert set(DUST) == set(CURRENCIES) and 'kes' in CURRENCIES and 'kes' not in TODAY_ONLY
     assert DUST['kes'] / Decimal('129.5') == pytest.approx(Decimal('0.10'), rel=Decimal('0.1'))
@@ -243,6 +254,9 @@ LIES = {
     'a better rate': lambda r: r.update(rate='140'),
     'a better dollar price': lambda r: r.update(usd_price='1.05'),
     'two changes that cancel out': lambda r: r.update(rate='139.86', usd_price='0.92574'),
+    # The other number and the KES price are both less than 1% off, so only one check can catch each of these.
+    'only the dollar price is more than 1% off': lambda r: r.update(usd_price='1.0118', rate='128.34'),
+    'only the rate is more than 1% off': lambda r: r.update(usd_price='0.991', rate='131.06'),
     'the date of another day': lambda r: r.update(rate_day='2026-11-09'),
     'the rate and date of another day': lambda r: r.update(rate='131', rate_day='2026-11-12'),
 }

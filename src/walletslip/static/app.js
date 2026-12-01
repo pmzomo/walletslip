@@ -1,5 +1,5 @@
-import { $, bankSource, cents, explorer, fromCents, group, h, money, post, renderStatement, senders, shortPrice, showAlert, when }
-  from './common.js';
+import { $, bankSource, cents, explorer, fromCents, group, h, money, post, renderStatement, senders, shortPrice, showAlert,
+  when, workingPrice } from './common.js';
 import { connectWallet, signMessage } from './wallet.js';
 
 let options = null;
@@ -147,7 +147,7 @@ function row(payment) {
         + `${scan.currency.toUpperCase()} at ${payment.price_at.slice(11, 16)} UTC, `
         + (gap ? `${gap} ${gap === 1 ? 'minute' : 'minutes'} from the payment` : 'when the payment arrived'))
         : h('p', { class: 'warn' }, payment.price_problem),
-      payment.rate && h('p', { class: 'hint' }, `${group(shortPrice(payment.usd_price))} USD x ${group(payment.rate)} `
+      payment.rate && h('p', { class: 'hint' }, `${workingPrice(payment.usd_price)} USD x ${group(payment.rate)} `
         + `(Central Bank of Kenya rate for ${payment.rate_day})`),
       payment.note && h('p', { class: 'warn' }, payment.note),
       payment.reason && h('p', { class: 'warn' }, payment.reason),
