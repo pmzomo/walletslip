@@ -1,0 +1,347 @@
+import { $, cents, explorer, fromCents, group, h, money, post, renderStatement, senders, shortPrice, showAlert, when }
+  from './common.js';
+import { connectWallet, signMessage } from './wallet.js';
+
+let options = null;
+let scan = null;        // the last scan's results
+let made = null;        // { payload, fingerprint, message, signature }
+let running = null;     // AbortController for the scan in progress
+const picked = new Map();  // payment id -> label
+
+const day = (date) => date.toISOString().slice(0, 10);
+
+// ------------------------------------------------------------------------------------- steps
+function go(step) {
+  for (const n of [1, 2, 3]) $(`#step-${n}`).hidden = n !== step;
+  $('#working').hidden = step !== 0;
+  $('#intro').hidden = step !== 1;
+  document.querySelectorAll('.steps li').forEach((item) => {
+    const number = Number(item.dataset.step);
+    item.toggleAttribute('aria-current', number === (step || 1));
+    if (number === (step || 1)) item.setAttribute('aria-current', 'step');
+    item.classList.toggle('done', number < step);
+  });
+  if (step > 1) $(`#h${step}`).focus();
+  window.scrollTo({ top: 0 });
+}
+
+function restart() {
+  picked.clear();
+  scan = made = null;
+  $('#sure').checked = false;
+  showAlert('');
+  go(1);
+}
+
+// ------------------------------------------------------------------------------------- step 1
+function period() {
+  const now = new Date();
+  const today = day(now);
+  const [year, monthNumber] = [now.getUTCFullYear(), now.getUTCMonth()];
+  switch ($('#preset').value) {
+    case 'last-month': return [day(new Date(Date.UTC(year, monthNumber - 1, 1))),
+      day(new Date(Date.UTC(year, monthNumber, 0)))];
+    case 'year': return [`${year}-01-01`, today];
+    case 'custom': return [$('#first').value, $('#last').value];
+    default: return [day(new Date(now - (Number($('#preset').value) - 1) * 864e5)), today];
+  }
+}
+
+function showProgress({ step, done, total }, started) {
+  const titles = { accounts: 'Finding your accounts…', transactions: 'Reading your payments from Solana…',
+    prices: 'Finding the price at each payment…' };
+  $('#work-title').textContent = titles[step] || 'Working…';
+  const bar = $('#bar');
+  if (!total) { bar.removeAttribute('value'); $('#work-detail').textContent = ''; return; }
+  bar.value = done / total;
+  let text = step === 'prices' ? `${done} of ${total} payments` : `${done} of ${total} transactions`;
+  if (done >= 5 && done < total && step === 'transactions') {
+    const left = Math.ceil(((Date.now() - started) / done) * (total - done) / 1000);
+    text += left > 90 ? `, about ${Math.round(left / 60)} minutes left`
+      : `, about ${Math.max(5, Math.ceil(left / 5) * 5)} seconds left`;
+  }
+  if (step === 'prices' && !options.full_history) text += '. Free price data can take a minute.';
+  $('#work-detail').textContent = text;
+}
+
+async function find(event) {
+  event.preventDefault();
+  if (running) return;
+  showAlert('');
+  const [first, last] = period();
+  running = new AbortController();
+  go(0);
+  showProgress({ step: 'accounts' });
+  try {
+    const response = await post('/api/scan', { wallet: $('#wallet').value.trim(), first, last,
+      currency: $('#currency').value, own_wallets: $('#own').value.split(/[\s,]+/).filter(Boolean) },
+    running.signal);
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let text = '';
+    let started = 0;
+    let result = null;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+      const lines = text.split('\n');
+      text = lines.pop();
+      for (const line of lines) {
+        const update = JSON.parse(line);
+        if (update.error) throw new Error(update.error);
+        if (update.result) { result = update.result; continue; }
+        if (update.step === 'transactions' && !started) started = Date.now();
+        showProgress(update, started);
+      }
+    }
+    // Never show part of a list as if it were complete.
+    if (!result) throw new Error('The connection stopped before we finished. Nothing was left out: please try again.');
+    scan = result;
+    picked.clear();
+    scan.payments.filter((p) => p.suggested).forEach((p) => picked.set(p.id, ''));
+    renderReview();
+    go(2);
+  } catch (error) {
+    go(1);
+    if (error.name !== 'AbortError') showAlert(error.message);
+  } finally {
+    running = null;
+  }
+}
+
+// ------------------------------------------------------------------------------------- step 2
+function updateTotal() {
+  const chosen = scan.payments.filter((p) => picked.has(p.id));
+  $('#selected-total').textContent = money(fromCents(chosen.reduce((sum, p) => sum + cents(p.value), 0n)),
+    scan.currency);
+  $('#selected-count').textContent = `${chosen.length} ${chosen.length === 1 ? 'payment' : 'payments'}`;
+  const likely = scan.payments.filter((p) => p.suggested);
+  $('#toggle').textContent = likely.every((p) => picked.has(p.id)) ? 'Clear all' : 'Select all';
+  $('#toggle').hidden = !likely.length;
+}
+
+function row(payment) {
+  const priced = payment.value !== null;
+  const box = h('input', { type: 'checkbox', id: `p-${payment.id}`, checked: picked.has(payment.id),
+    disabled: !priced });
+  const label = h('input', { class: 'label', maxlength: 80, placeholder: 'Add a label, such as the client',
+    'aria-label': `Label for the payment on ${when(payment.received_at)}`, value: picked.get(payment.id) || '',
+    oninput: () => picked.has(payment.id) && picked.set(payment.id, label.value) });
+  label.hidden = !picked.has(payment.id);
+  box.addEventListener('change', () => {
+    if (box.checked) picked.set(payment.id, label.value); else picked.delete(payment.id);
+    label.hidden = !box.checked;
+    updateTotal();
+  });
+  const gap = payment.price_gap_minutes;
+  return h('li', {}, box,
+    h('div', { class: 'pay' },
+      h('label', { for: `p-${payment.id}`, class: 'pay-top' },
+        h('strong', {}, `${group(payment.amount)} ${payment.asset}`),
+        h('strong', { class: priced ? 'num' : 'num muted' }, priced ? money(payment.value, scan.currency)
+          : 'Not priced')),
+      h('p', { class: 'hint' }, explorer('tx', payment.signature, when(payment.received_at)), ' · from ',
+        senders(payment.senders)),
+      priced ? h('p', { class: 'hint' }, `1 ${payment.asset} = ${group(shortPrice(payment.price))} `
+        + `${scan.currency.toUpperCase()} at ${payment.price_at.slice(11, 16)} UTC, `
+        + (gap ? `${gap} ${gap === 1 ? 'minute' : 'minutes'} from the payment` : 'when the payment arrived'))
+        : h('p', { class: 'warn' }, payment.price_problem),
+      payment.note && h('p', { class: 'warn' }, payment.note),
+      payment.reason && h('p', { class: 'warn' }, payment.reason),
+      label));
+}
+
+function renderReview() {
+  const likely = scan.payments.filter((p) => p.suggested);
+  const unsure = scan.payments.filter((p) => !p.suggested);
+  $('#found').textContent = scan.payments.length
+    ? `We checked every transaction from ${scan.first} to ${scan.last} and found ${scan.payments.length} amounts that `
+      + 'arrived in a supported asset.'
+    : `We checked every transaction from ${scan.first} to ${scan.last} and found no payments in a supported asset.`;
+  const depegged = likely.filter((p) => p.note);
+  const unpriced = scan.payments.filter((p) => p.value === null);
+  $('#notes').replaceChildren(
+    ...(depegged.length ? [h('div', { class: 'callout' }, h('p', {}, h('strong', {}, 'A stablecoin is not always '
+      + 'worth exactly 1. '), depegged[0].note, ' We used the real price, not a guess.'))] : []),
+    ...(unpriced.length ? [h('div', { class: 'callout' }, h('p', {}, h('strong', {}, `${unpriced.length} not priced. `),
+      'We never guess a price, so you cannot add these to your statement.'))] : []));
+  $('#likely').replaceChildren(...(likely.length ? likely.map(row)
+    : [h('li', { class: 'empty' }, 'No likely payments in this period. Try other dates.')]));
+  $('#unsure-box').hidden = !unsure.length;
+  $('#unsure-title').textContent = `Check these (${unsure.length})`;
+  $('#unsure').replaceChildren(...unsure.map(row));
+  updateTotal();
+}
+
+function toggleAll() {
+  const likely = scan.payments.filter((p) => p.suggested);
+  const all = likely.every((p) => picked.has(p.id));
+  likely.forEach((p) => (all ? picked.delete(p.id) : picked.has(p.id) || picked.set(p.id, '')));
+  $('#likely').replaceChildren(...likely.map(row));
+  updateTotal();
+}
+
+async function create(event) {
+  event.preventDefault();
+  showAlert('');
+  if (!picked.size) return showAlert('Choose at least one payment.');
+  if (picked.size > options.max_payments) {
+    return showAlert(`A statement can have up to ${options.max_payments} payments. Choose fewer, or a shorter period.`);
+  }
+  if (!$('#sure').checked) return showAlert('Please tick the box to confirm that these payments are your income.');
+  const button = event.submitter || $('#confirm button[type=submit]');
+  button.disabled = true;
+  try {
+    const response = await post('/api/statement', { wallet: scan.wallet, first: scan.first, last: scan.last,
+      currency: scan.currency, name: $('#name').value,
+      selected: [...picked].map(([id, label]) => ({ id, label })) });
+    made = { ...(await response.json()), signature: '' };
+    renderMade();
+    go(3);
+  } catch (error) {
+    showAlert(error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// ------------------------------------------------------------------------------------- step 3
+function renderMade() {
+  const { payload, fingerprint, signature } = made;
+  $('#sign-box').classList.toggle('good', Boolean(signature));
+  $('#sign-box').querySelector('strong').textContent = signature ? 'Signed' : 'Sign it so people can trust it';
+  $('#sign-box').querySelector('p').textContent = signature
+    ? 'Your statement is signed. Any change to it will fail the check. Download the file now.'
+    : 'Your wallet app will ask you to approve a message. It is free and cannot move your money.';
+  $('#sign').hidden = Boolean(signature);
+  renderStatement($('#statement'), payload, { fingerprint,
+    signed: signature ? 'Yes. Use the file to check it.' : 'No' });
+  renderExtras(payload);
+}
+
+function renderExtras(payload) {
+  const assets = payload.totals.by_asset.filter((row) => scan.today[row.asset]);
+  const complete = assets.length === payload.totals.by_asset.length;
+  const now = assets.reduce((sum, row) => sum + Number(row.amount) * Number(scan.today[row.asset]), 0);
+  const choose = h('select', { id: 'local', onchange: showLocal }, h('option', { value: '' }, 'Choose a currency'),
+    Object.entries(options.today_only).map(([code, name]) => h('option', { value: code }, name)));
+  const box = h('div', {}, h('h3', {}, 'For reference'),
+    h('p', { class: 'hint' }, 'These use today\'s prices. They are not part of your statement, and they are not what '
+      + 'you were paid.'));
+  if (complete && assets.length) {
+    box.append(h('p', {}, 'If you had kept everything, it would be worth about ',
+      h('strong', {}, money(now.toFixed(2), payload.currency)), ' now.'));
+  }
+  if (payload.currency === 'usd') {
+    box.append(h('div', { class: 'field' }, h('label', { for: 'local' }, 'Show the total in another currency, at '
+      + 'today\'s rate'), choose), h('p', { id: 'local-total', role: 'status' }));
+  }
+  box.append(h('p', { class: 'source' }, 'Price data by ',
+    h('a', { href: 'https://www.coingecko.com?utm_source=walletslip&utm_medium=referral', rel: 'noopener' },
+      'CoinGecko')));
+  $('#extras').replaceChildren(box);
+}
+
+async function showLocal(event) {
+  const code = event.target.value;
+  const target = $('#local-total');
+  target.textContent = '';
+  if (!code) return;
+  try {
+    const response = await fetch(`/api/rate/${code}`);
+    const answer = await response.json();
+    if (!response.ok) throw new Error(answer.error);
+    const total = (Number(made.payload.totals.value) * Number(answer.per_usd)).toFixed(2);
+    target.textContent = `About ${money(total, code)} at today's rate (1 USD = ${group(answer.per_usd)} `
+      + `${code.toUpperCase()}). We do not have past rates for this currency, so this is not its value when `
+      + 'you were paid.';
+  } catch (error) {
+    target.textContent = error.message || 'Today\'s rate is not available. Please try again.';
+  }
+}
+
+async function sign() {
+  showAlert('');
+  $('#sign').disabled = true;
+  try {
+    made.signature = await signMessage(made.payload.wallet, made.message);
+    renderMade();
+  } catch (error) {
+    showAlert(error.message);
+  } finally {
+    $('#sign').disabled = false;
+  }
+}
+
+function save(name, type, text) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = h('a', { href: url, download: name });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const fileName = (extension) => `walletslip-${made.payload.period.from}-to-${made.payload.period.to}.${extension}`;
+
+function saveFile() {
+  save(fileName('json'), 'application/json', JSON.stringify({ payload: made.payload, signature: made.signature,
+    fingerprint: made.fingerprint }, null, 2));
+}
+
+// Spreadsheets run cells that start with these characters as formulas, so such cells get a leading apostrophe.
+export function csvCell(value) {
+  const text = String(value);
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
+
+function saveCsv() {
+  const { payload } = made;
+  const currency = payload.currency.toUpperCase();
+  const rows = [['Received (UTC)', 'Label', 'From', 'Asset', 'Amount', `Price (${currency})`, 'Price time (UTC)',
+    `Value (${currency})`, 'Price source', 'Transaction'],
+  ...payload.payments.map((p) => [p.received_at, p.label, p.senders.join(' '), p.asset, p.amount, p.price,
+    p.price_at, p.value, 'CoinGecko', p.signature]),
+  ['Total', '', '', '', '', '', '', payload.totals.value, '', '']];
+  save(fileName('csv'), 'text/csv;charset=utf-8', `﻿${rows.map((r) => r.map(csvCell).join(',')).join('\r\n')}`);
+}
+
+// ------------------------------------------------------------------------------------- start
+async function start() {
+  $('#find').addEventListener('submit', find);
+  $('#confirm').addEventListener('submit', create);
+  $('#toggle').addEventListener('click', toggleAll);
+  $('#stop').addEventListener('click', () => running?.abort());
+  $('#sign').addEventListener('click', sign);
+  $('#save-file').addEventListener('click', saveFile);
+  $('#save-csv').addEventListener('click', saveCsv);
+  $('#print').addEventListener('click', () => window.print());
+  document.querySelectorAll('[data-restart]').forEach((b) => b.addEventListener('click', restart));
+  $('#preset').addEventListener('change', () => { $('#dates').hidden = $('#preset').value !== 'custom'; });
+  $('#first').max = $('#last').max = day(new Date());
+  $('#connect').addEventListener('click', async () => {
+    showAlert('');
+    try {
+      $('#wallet').value = (await connectWallet()).address;
+      $('#wallet-hint').textContent = 'Your address was added. WalletSlip cannot move your money.';
+    } catch (error) {
+      showAlert(error.message);
+    }
+  });
+  try {
+    const response = await fetch('/api/options');
+    if (!response.ok) throw new Error();
+    options = await response.json();
+    $('#currency').replaceChildren(...Object.entries(options.currencies)
+      .map(([code, name]) => h('option', { value: code }, `${name} (${code.toUpperCase()})`)));
+    $('#wallet-hint').append(` Supports ${options.assets.map((a) => a.symbol).join(', ')}.`);
+    if (!options.full_history) $('#wallet-hint').append(' Prices go back 365 days.');
+  } catch {
+    showAlert('Could not load WalletSlip. Please refresh the page.');
+    $('#find button[type=submit]').disabled = true;
+  }
+}
+
+start();

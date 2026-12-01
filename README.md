@@ -1,0 +1,154 @@
+# WalletSlip
+
+**Turn the crypto payments in your Solana wallet into an income statement that anyone can check.**
+
+People paid in crypto often need to show what they earned: to rent a home, get a loan or do their accounts. A wallet
+history does not show what each payment was worth when it arrived, and a screenshot is easy to fake.
+
+WalletSlip:
+
+1. **Finds** the SOL, USDC, USDT, PYUSD, USDG and EURC that arrived in a wallet.
+2. **Values** each payment at the CoinGecko price closest to when it arrived. If there is no price within 90 minutes, it
+   says "not priced". It never assumes a stablecoin is worth exactly 1.
+3. **Separates** likely payments from swaps, refunds, tiny amounts and transfers between your own wallets. You decide
+   what counts as income.
+4. **Creates** a statement that your wallet can sign for free. Signing is not a transaction and cannot move money.
+5. **Checks** a statement again from the start. Anyone can do this without an account.
+
+<!-- Before publishing: add 2 to 4 screenshots of a real wallet that its owner has agreed to show. -->
+
+## Run it
+
+You need Python 3.11 or newer. **You do not need an API key to try it.**
+
+```bash
+git clone <this repository>
+cd walletslip
+python -m venv .venv
+source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -e .
+walletslip
+```
+
+Open http://127.0.0.1:8020.
+
+With no key, CoinGecko prices go back 365 days, and it limits how fast we can ask for them. For older payments and faster
+results, copy `.env.example` to `.env`, add your CoinGecko API key, then restart. If it is a free Demo key, also set
+`COINGECKO_API_PLAN=demo`. WalletSlip only uses the key on the server and never sends it to the browser. Git ignores
+`.env`.
+
+The default Solana server is public and free, so it is slow. WalletSlip makes about 3 calls a second to stay within its
+limit, so 100 transactions take about 35 seconds. For a busy website, use your own server (see `.env.example`).
+
+## How CoinGecko API is used
+
+Every value in a statement comes from CoinGecko. Without it, WalletSlip could only list token amounts.
+
+| What we need | Endpoint | How we use it |
+|---|---|---|
+| The price when a payment arrived | `/coins/{id}/market_chart/range` | We ask for 30 days at a time (plus 2 hours at each end), because ranges of 2 to 90 days usually have **hourly** prices. Then we use the recorded price closest to the payment. One answer can price many payments, so we save it. |
+| Today's price | `/simple/price` | Only to compare the value then with the value now. It is never part of a statement. |
+| Today's rate for currencies such as the Kenyan shilling | `/exchange_rates` | Only as a reference, and always labelled as today's rate. We do not have past rates for these, so they are never used to value a payment. |
+
+- **Prices are never guessed.** We do not average prices or fill gaps. Each price is shown with its time.
+- **Every digit is kept.** We request full precision and use decimal numbers, not floating point. Screens may round a
+  price to make it easier to read.
+- **Stablecoins use their real price.** When one is valued in its own currency, we say so if its price was at least 1%
+  away from 1.
+- **It handles problems.** It slows down for CoinGecko's limits, and tries again if CoinGecko is busy. It tells you if a
+  date is not in your plan or if CoinGecko refuses the key.
+
+Pages and statements with CoinGecko data say "Price data by CoinGecko", with a link. Spreadsheets list CoinGecko as the
+price source.
+
+## How Solana is used
+
+WalletSlip reads **Solana mainnet**. Payments are read with
+[chainkit](https://github.com/pmzomo/chainkit), an open source Solana library that Peter Nzomo also wrote.
+It was published separately before this project. WalletSlip's own code adds SOL, Token-2022 and the rest of the app.
+
+- **It only uses finalized transactions**, in the legacy, version 0 and version 1 formats.
+- **It checks the wallet's token accounts.** This includes extra accounts, and the usual account for each supported token
+  even if it was closed.
+- **It looks at balance changes**, so it does not matter which app or program sent the money.
+- **It matches exact token addresses.** Fake tokens are not counted. Classic tokens and Token-2022 are both supported.
+- **It never hides a transaction it could not read.** If Solana lists one that we cannot read, the whole scan stops.
+- **Your wallet signs a message, not a transaction.** The message includes the statement's SHA-256 fingerprint, so any
+  change to the statement breaks the signature.
+
+## How checking works
+
+The Check page does not trust anything in the file. It runs five checks:
+
+| Check | What it does |
+|---|---|
+| Wallet approval | Checks that the wallet signed this exact statement |
+| Payments on Solana | Reads every amount, time and sender again |
+| Kind of payment | Looks for swaps, and for transactions the wallet signed itself |
+| Values | Looks up every price again. A difference of up to 1% is allowed, because price history can be corrected |
+| Totals | Adds everything up again |
+
+The result is **Verified** only if all five checks are completed and pass. If any check fails, it says **Do not rely on
+this statement**. If nothing fails but something could not be checked, it says **Not verified**. A network problem can
+never lead to "Verified". The wallet's owner is the person most likely to cheat, so our tests include false statements
+with a **valid signature**.
+
+### What it cannot prove
+
+- Who the owner or senders are, or why someone was paid. Names and labels are typed by the owner.
+- That there is no other income. Someone can also send money to themselves from a wallet they did not list.
+- Whether the owner paid a sender back, or owns the sending wallet. When WalletSlip first finds payments, it warns about
+  senders the wallet also paid in that period, and about wallets the owner listed. It cannot do this when it checks a
+  statement. That is why the Check page shows who sent the money.
+- That the person who sent the file owns the wallet. If it matters, ask them to make a new statement while you watch.
+
+A statement also shows the owner's wallet address, so it should only be shared with people they trust. WalletSlip is not
+tax, legal or financial advice.
+
+## Privacy and safety
+
+- There are no accounts, cookies or trackers. Names, labels and statements are never saved. We only save public
+  transactions and prices. Saved transactions do show which wallets took part.
+- WalletSlip never asks for a secret phrase, and never asks a wallet to sign or send a transaction.
+- The pages only load their own scripts and styles. Text from a file is never turned into HTML. Spreadsheet cells cannot
+  run as formulas.
+- There are limits on file size, requests from each visitor, and large jobs running at once. If someone leaves during a
+  scan, it stops.
+
+If you put it online, use HTTPS and one server process. A check of 200 payments can take over a minute, so set your
+proxy's read timeout to at least 5 minutes. Check the settings in `.env.example` first.
+
+## Limits
+
+- Up to 366 days and 600 transactions in a scan, and 200 payments in a statement. Very busy wallets, such as exchanges,
+  will not work.
+- Prices are usually hourly, so they can differ from the exact price when a payment arrived. The time is always shown.
+- It may not find payments to an extra token account (not the usual one) that has since been closed. They are only found
+  if the wallet itself was part of the transaction.
+- It does not support other tokens, staking rewards paid to a stake account, or compressed tokens.
+- A SOL payment split between several senders may show "sender unknown".
+
+## Tests
+
+```bash
+pip install -e ".[dev]"
+ruff check .
+pytest
+WALLETSLIP_LIVE=1 pytest tests/test_live.py -v    # uses real Solana and CoinGecko data
+```
+
+In PowerShell, run `$env:WALLETSLIP_LIVE = "1"` first, then `pytest tests/test_live.py -v`. The live tests only read data.
+Without an API key, they can take several minutes.
+
+| File | What it does |
+|---|---|
+| `src/walletslip/solana.py` | Finds payments and decides what kind each one is |
+| `src/walletslip/prices.py` | Finds CoinGecko prices |
+| `src/walletslip/statement.py` | Makes and checks statements |
+| `src/walletslip/web.py` | Runs the website and API |
+| `src/walletslip/static/` | Contains the pages. There is no build step |
+
+Built during CoinGecko's Long Tail hackathon. WalletSlip is not connected
+to or endorsed by CoinGecko or the Solana Foundation.
+
+Copyright 2026 Peter Nzomo. Licence: [Apache 2.0](LICENSE). See also [NOTICE](NOTICE).

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How it works | WalletSlip</title>
+  <meta name="description" content="How WalletSlip finds payments, prices them and checks statements, and what it cannot prove.">
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><img src="/static/icon.svg" alt="" width="34" height="34">WalletSlip</a>
+  <nav aria-label="Main"><a href="/">Make</a><a href="/verify">Check</a><a href="/how" aria-current="page">How it works</a></nav>
+</div></header>
+<main id="main" class="wrap">
+  <section class="hero"><p class="kicker">How it works</p><h1>No guesses.</h1><p class="lead">If WalletSlip cannot read a payment or find a price, it tells you.</p></section>
+  <div class="card prose">
+    <h2>Finding payments</h2>
+    <p>We read finalized transactions from Solana: ones that are now permanent. We check your wallet and its token accounts. If you closed the usual account for one of our supported tokens, we check that too. We look at how your balance changed, so it does not matter which app or exchange sent the money.</p>
+    <p>If Solana lists a transaction but we cannot read it, we stop and say so. We never show part of a list as if it were complete.</p>
+    <p>We support SOL, USDC, USDT, PYUSD, USDG and EURC, and match each token by its exact address. A fake token with the same name is never counted.</p>
+    <h2>What is not selected for you</h2>
+    <ul><li>Swaps and purchases, when something else left your wallet in the same transaction.</li><li>Transactions you signed yourself, such as claims, refunds and closed accounts.</li><li>Money from the other wallets you list.</li><li>Money from anyone you also paid in the same period.</li><li>Amounts worth less than 0.10 in your chosen currency, which are often spam.</li></ul>
+    <p>You decide what counts as income. Payments that look like swaps, or that you signed yourself, will fail the check if you add them.</p>
+    <h2>Finding prices</h2>
+    <p>Price history comes from <a href="https://www.coingecko.com?utm_source=walletslip&amp;utm_medium=referral" rel="noopener">CoinGecko</a>, usually one price an hour. We use the one closest to when your payment arrived, and show its time. If there is no price within 90 minutes, we say "not priced".</p>
+    <p>We never assume a stablecoin is worth exactly 1. When you view one in its own currency, such as USDC in US dollars, we tell you if its price was at least 1% away from 1.</p>
+    <p>Each value is rounded to two decimal places, and the total is the sum of those rounded values. We do not have past rates for some currencies, such as the Kenyan shilling. We can only show those at today's rate, outside your statement.</p>
+    <h2>Checking a statement</h2>
+    <ol><li><strong>Wallet approval:</strong> the wallet's signature matches this exact statement.</li><li><strong>Payments on Solana:</strong> every amount, time and sender is read again.</li><li><strong>Kind of payment:</strong> none look like swaps, or like transactions the wallet signed itself.</li><li><strong>Values:</strong> every price is looked up again. A difference of up to 1% is allowed, because price history can be corrected.</li><li><strong>Totals:</strong> everything adds up.</li></ol>
+    <p>A statement is "Verified" only if all five checks are completed and pass.</p>
+    <h2>What it cannot prove</h2>
+    <p>It cannot prove who the owner or senders are, why someone was paid, or that there is no other income. Someone can send money to themselves from a wallet they did not list. Checking again also cannot see whether the owner paid a sender back. That is why the Check page shows who sent the money.</p>
+    <h2>Your privacy</h2>
+    <p>You do not need an account, and we do not use trackers or cookies. Your name, labels and statements are used only while they are made or checked, and are never saved. We keep a copy of public transactions and prices, so pages load faster. Solana's servers see the wallet addresses being read. CoinGecko only sees which assets, currencies and dates we ask about. Like most websites, the company that hosts this one may keep basic visitor logs.</p>
+    <p>A statement shows your wallet address. Anyone who sees it can look up everything that wallet has done, so only share it with people you trust.</p>
+    <p>WalletSlip is not tax, legal or financial advice.</p>
+  </div>
+</main>
+<footer class="wrap"><p>Price data by <a href="https://www.coingecko.com?utm_source=walletslip&amp;utm_medium=referral" rel="noopener">CoinGecko</a>. Payments are read from Solana with <a href="https://github.com/pmzomo/chainkit" rel="noopener">chainkit</a>, our own open source library.</p><p>WalletSlip is not a bank, an employer or a tax adviser. It is not connected to or endorsed by CoinGecko.</p></footer>
+</body>
+</html>

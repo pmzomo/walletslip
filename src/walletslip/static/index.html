@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WalletSlip: income statements for crypto pay</title>
+  <meta name="description" content="Turn the crypto payments in your Solana wallet into a clear income statement that anyone can check.">
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><img src="/static/icon.svg" alt="" width="34" height="34">WalletSlip</a>
+  <nav aria-label="Main"><a href="/" aria-current="page">Make</a><a href="/verify">Check</a><a href="/how">How it works</a></nav>
+</div></header>
+<main id="main" class="wrap">
+  <section class="hero" id="intro">
+    <p class="kicker">For people paid in crypto on Solana</p>
+    <h1>Show what you <em>really</em> earned.</h1>
+    <p class="lead">Turn the payments in your wallet into a clear income statement. Each one is valued at the price closest to <strong>when it arrived</strong>, and anyone can check the result.</p>
+  </section>
+
+  <ol class="steps" aria-label="Steps">
+    <li data-step="1" aria-current="step"><span>1</span>Your wallet</li>
+    <li data-step="2"><span>2</span>Choose your income</li>
+    <li data-step="3"><span>3</span>Your statement</li>
+  </ol>
+  <div id="alert" class="alert" role="alert" hidden></div>
+  <noscript><div class="alert">WalletSlip needs JavaScript to run. Please turn it on.</div></noscript>
+
+  <section id="step-1" class="card" aria-labelledby="h1">
+    <h2 id="h1" tabindex="-1">Find your payments</h2>
+    <form id="find" novalidate>
+      <div class="field">
+        <label for="wallet">Your Solana wallet address</label>
+        <div class="joined"><input id="wallet" name="wallet" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" placeholder="Paste your address" aria-describedby="wallet-hint" required><button type="button" class="button quiet" id="connect">Use my wallet app</button></div>
+        <p class="hint" id="wallet-hint">This only reads public payments. We will never ask for your secret phrase.</p>
+      </div>
+      <div class="grid">
+        <div class="field"><label for="preset">Period</label><select id="preset"><option value="last-month">Last month</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="year">This year</option><option value="custom">Choose dates</option></select></div>
+        <div class="field"><label for="currency">Show values in</label><select id="currency"></select></div>
+      </div>
+      <div class="grid" id="dates" hidden>
+        <div class="field"><label for="first">From</label><input type="date" id="first"></div>
+        <div class="field"><label for="last">To</label><input type="date" id="last"></div>
+      </div>
+      <details class="more"><summary>Do you have other wallets?</summary>
+        <div class="field"><label for="own">Addresses of your other wallets, one on each line (up to 5)</label><textarea id="own" rows="3" spellcheck="false" autocapitalize="off"></textarea><p class="hint">Money you move between your own wallets is not income, so we will not select it.</p></div>
+      </details>
+      <button class="button big" type="submit">Find my payments</button>
+      <p class="hint center">Dates use UTC. Busy wallets take longer, and you will see the time left.</p>
+    </form>
+  </section>
+
+  <section id="working" class="card center" aria-live="polite" hidden>
+    <h2 id="work-title">Reading Solana…</h2>
+    <progress id="bar" max="1" aria-labelledby="work-title"></progress>
+    <p id="work-detail" class="hint"></p>
+    <button type="button" class="button quiet" id="stop">Stop</button>
+  </section>
+
+  <section id="step-2" aria-labelledby="h2" hidden>
+    <div class="card">
+      <div class="split"><div><h2 id="h2" tabindex="-1">Which payments are your income?</h2><p class="hint" id="found"></p></div>
+      <div class="total" role="status"><span>Selected</span><strong id="selected-total">0.00</strong><span id="selected-count"></span></div></div>
+      <div id="notes"></div>
+      <div class="split tight"><h3>Likely payments</h3><button type="button" class="link" id="toggle">Select all</button></div>
+      <ul id="likely" class="payments"></ul>
+      <details id="unsure-box" class="more"><summary id="unsure-title"></summary><p class="hint">These are not selected, because they may not be income. Only select one if you are sure. Swaps and transactions you signed yourself will fail the check.</p><ul id="unsure" class="payments"></ul></details>
+      <p class="source">Price data by <a href="https://www.coingecko.com?utm_source=walletslip&amp;utm_medium=referral" rel="noopener">CoinGecko</a></p>
+    </div>
+    <form id="confirm" class="card" novalidate>
+      <div class="field"><label for="name">Your name (optional)</label><input id="name" maxlength="80" autocomplete="name"><p class="hint">This appears on your statement. Nobody checks it, and we do not save it.</p></div>
+      <label class="check" for="sure"><input type="checkbox" id="sure"><span>The payments I selected are my income. They do not include swaps, loans, refunds or money from my own wallets.</span></label>
+      <div class="buttons"><button class="button big" type="submit">Create my statement</button><button type="button" class="button quiet" data-restart>Start again</button></div>
+    </form>
+  </section>
+
+  <section id="step-3" aria-labelledby="h3" hidden>
+    <div class="card screen-only">
+      <h2 id="h3" tabindex="-1">Your statement is ready</h2>
+      <div id="sign-box" class="callout"><div><strong>Sign it so people can check it is yours</strong><p>Your wallet app will ask you to approve a message. It is free and cannot move your money.</p></div><button type="button" class="button" id="sign">Sign with my wallet</button></div>
+      <div class="buttons"><button type="button" class="button quiet" id="save-file">Download file to check</button><button type="button" class="button quiet" id="save-csv">Download spreadsheet (CSV)</button><button type="button" class="button quiet" id="print">Print or save as PDF</button><button type="button" class="button quiet" data-restart>Start again</button></div>
+      <p class="hint">Send the <strong>file</strong> with your PDF. Anyone can check it on the <a href="/verify">Check page</a>. Download it now, because we do not keep a copy.</p>
+    </div>
+    <article id="statement" class="card paper"></article>
+    <div class="card screen-only" id="extras"></div>
+  </section>
+</main>
+<footer class="wrap"><p>Price data by <a href="https://www.coingecko.com?utm_source=walletslip&amp;utm_medium=referral" rel="noopener">CoinGecko</a>. Payments are read from Solana with <a href="https://github.com/pmzomo/chainkit" rel="noopener">chainkit</a>, our own open source library.</p><p>WalletSlip is not a bank, an employer or a tax adviser. It is not connected to or endorsed by CoinGecko.</p></footer>
+</body>
+</html>
