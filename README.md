@@ -13,7 +13,8 @@ WalletSlip:
 3. **Separates** likely payments from swaps, refunds, tiny amounts and transfers between your own wallets. You decide
    what counts as income.
 4. **Creates** a statement that your wallet can sign for free. Signing is not a transaction and cannot move money.
-5. **Checks** a statement again from the start. Anyone can do this without an account.
+5. **Checks** a statement again from the start. Anyone can do this without an account, with one click on the link in
+   the PDF, or with the file.
 
 <!-- Before publishing: add 2 to 4 screenshots of a real wallet that its owner has agreed to show. -->
 
@@ -106,6 +107,12 @@ The Check page does not trust anything in the file. It runs five checks:
 | Values | Looks up every price again. For KES, it also checks CBK's rate and its date, which must match. For prices and rates, a difference of up to 1% is allowed, because old figures can be corrected |
 | Totals | Adds everything up again |
 
+**One click to check.** Once a statement is signed, its PDF has a link to the Check page. The link carries the whole
+signed statement after the "#", compressed, so the person checking it does not need the file. Browsers never send the
+part after "#" to a server. The Check page sends the statement to be checked, exactly as it does with a file, and
+nothing is saved. A statement too long for a link (over 60,000 characters packed) is checked with its file. A printed
+copy cannot be clicked.
+
 The result is **Verified** only if all five checks are completed and pass. If any check fails, it says **Do not rely on
 this statement**. If nothing fails but something could not be checked, it says **Not verified**. A network problem can
 never lead to "Verified". The wallet's owner is the person most likely to cheat, so our tests include false statements
@@ -128,6 +135,10 @@ tax, legal or financial advice.
 - There are no accounts, cookies or trackers. Names, labels and statements are never saved. We only save public
   transactions and prices. Saved transactions do show which wallets took part.
 - WalletSlip never asks for a secret phrase, and never asks a wallet to sign or send a transaction.
+- The check link holds the whole statement, including the wallet address, so share it like the file.
+- On a phone, a wallet can only sign inside its own app's browser. If none is found, WalletSlip offers links that open it
+  in [Phantom](https://docs.phantom.com/phantom-deeplinks/other-methods/browse) or
+  [Solflare](https://docs.solflare.com/solflare/technical/deeplinks/other-methods/browse) before you start.
 - The pages only load their own scripts and styles. Text from a file is never turned into HTML. Spreadsheet cells cannot
   run as formulas.
 - There are limits on file size, requests from each visitor, and large jobs running at once. If someone leaves during a
@@ -151,7 +162,7 @@ proxy's read timeout to at least 5 minutes. Check the settings in `.env.example`
 ```bash
 pip install -e ".[dev]"
 ruff check .
-pytest
+pytest                                            # also runs tests/js with Node, if Node is installed
 WALLETSLIP_LIVE=1 pytest tests/test_live.py -v    # uses real Solana and CoinGecko data
 ```
 
@@ -166,6 +177,7 @@ Without an API key, they can take several minutes.
 | `src/walletslip/statement.py` | Makes and checks statements |
 | `src/walletslip/web.py` | Runs the website and API |
 | `src/walletslip/static/` | Contains the pages. There is no build step |
+| `src/walletslip/static/link.js` | Packs a signed statement into a check link, and safely unpacks one |
 
 Built during CoinGecko's Long Tail hackathon. WalletSlip is not connected
 to or endorsed by CoinGecko or the Solana Foundation.

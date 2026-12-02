@@ -1,0 +1,58 @@
+// Run with: node --test tests/js/link.test.mjs
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { LINK_LIMIT, MAX_BYTES, checkLink, fromAddress, pack, unpack } from '../../src/walletslip/static/link.js';
+import { walletAppLinks } from '../../src/walletslip/static/wallet.js';
+
+const statement = {
+  payload: { wallet: '7Np41oeYqPefeNQEHSv1UDhYrehxin3NStELsSKCT4K2', currency: 'kes', name: 'Amina Otieno',
+    payments: Array.from({ length: 12 }, (_, i) => ({ signature: `sig${i}`.padEnd(88, 'x'), amount: `${i}.5`,
+      asset: 'USDC', label: 'Logo design – Nairobi ☕' })) },
+  signature: 'c2lnbmF0dXJl', fingerprint: 'ab'.repeat(32),
+};
+
+test('a statement comes back exactly as it went in, including any text', async () => {
+  const packed = await pack(statement);
+  assert.match(packed, /^[A-Za-z0-9_-]+$/);
+  assert.deepEqual(await unpack(packed), statement);
+});
+
+test('the link points at the Check page and carries the statement after the #', async () => {
+  const link = await checkLink(statement, 'https://walletslip.example');
+  assert.ok(link.startsWith('https://walletslip.example/verify#s='));
+  assert.deepEqual(await unpack(fromAddress(new URL(link).hash)), statement);
+  assert.equal(fromAddress('#other'), null);
+  assert.equal(fromAddress(''), null);
+});
+
+test('a statement too long for a link gets none, so the file is used instead', async () => {
+  const noisy = { ...statement, payload: { ...statement.payload,
+    payments: Array.from({ length: 2000 }, () => ({ signature: crypto.randomUUID() + crypto.randomUUID() })) } };
+  assert.ok((await pack(noisy)).length > LINK_LIMIT);
+  assert.equal(await checkLink(noisy, 'https://walletslip.example'), null);
+});
+
+test('a damaged, changed or cut link is refused with a plain message', async () => {
+  const packed = await pack(statement);
+  for (const bad of [packed.slice(0, packed.length / 2), `${packed}!`, 'not base64 at all', '', 'x'.repeat(LINK_LIMIT + 1),
+    `A${packed.slice(1)}`]) {
+    await assert.rejects(unpack(bad), /damaged or incomplete/, bad.slice(0, 20));
+  }
+});
+
+test('a link that would unpack into something huge is refused', async () => {
+  const stream = new Blob([new Uint8Array(MAX_BYTES * 3)]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  const bomb = btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+  assert.ok(bomb.length < LINK_LIMIT);
+  await assert.rejects(unpack(bomb), /damaged or incomplete/);
+});
+
+test('wallet app links use each app\'s official browse address, with the page encoded', () => {
+  const [[phantom, a], [solflare, b]] = walletAppLinks('https://walletslip.example/?x=1&y=2', 'https://walletslip.example');
+  assert.equal(phantom, 'Phantom');
+  assert.equal(a, 'https://phantom.app/ul/browse/https%3A%2F%2Fwalletslip.example%2F%3Fx%3D1%26y%3D2?ref=https%3A%2F%2Fwalletslip.example');
+  assert.equal(solflare, 'Solflare');
+  assert.equal(b, 'https://solflare.com/ul/v1/browse/https%3A%2F%2Fwalletslip.example%2F%3Fx%3D1%26y%3D2?ref=https%3A%2F%2Fwalletslip.example');
+});

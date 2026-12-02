@@ -76,7 +76,7 @@ export const bankSource = () => ['. Exchange rates by the Central Bank of Kenya,
   h('a', { href: 'https://frankfurter.dev', rel: 'noopener' }, 'Frankfurter')];
 
 // The statement as a printable document. The Make and Check pages both use it.
-export function renderStatement(target, payload, { signed, fingerprint }) {
+export function renderStatement(target, payload, { signed, fingerprint, link }) {
   const { totals, currency } = payload;
   const most = Math.max(...totals.by_month.map((row) => Number(row.value)), 0.01);
   target.replaceChildren(
@@ -90,6 +90,9 @@ export function renderStatement(target, payload, { signed, fingerprint }) {
     h('dl', { class: 'facts' },
       h('dt', {}, 'Wallet'), h('dd', { class: 'mono' }, payload.wallet),
       h('dt', {}, 'Signed by the wallet'), h('dd', {}, signed),
+      link && h('dt', {}, 'Check it'),
+      link && h('dd', {}, h('a', { href: link, rel: 'noopener' }, 'Click here to check this statement'),
+        h('small', { class: 'hint block' }, 'A printed copy cannot be clicked. Ask for the file instead.')),
       h('dt', {}, 'Fingerprint'), h('dd', { class: 'mono' }, fingerprint),
       h('dt', {}, 'Made on'), h('dd', {}, when(payload.created_at))),
     h('div', { class: 'grid' },

@@ -49,6 +49,7 @@ input:not([type=checkbox]), select, textarea { width: 100%; min-height: 48px; pa
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
 .grid > * { min-width: 0; }
 .hint { margin: 6px 0 0; color: var(--soft); font-size: 14px; overflow-wrap: anywhere; }
+.block { display: block; }
 .warn { margin: 6px 0 0; color: var(--warn); font-size: 14px; }
 .source { margin: 18px 0 0; color: var(--soft); font-size: 14px; }
 .more { margin: 4px 0 20px; border-top: 1px solid var(--line); padding-top: 14px; }

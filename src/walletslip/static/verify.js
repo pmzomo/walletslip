@@ -1,4 +1,5 @@
 import { $, h, money, post, renderStatement, senders, showAlert } from './common.js';
+import { fromAddress, unpack } from './link.js';
 
 const MAX_BYTES = 900_000;
 const VERDICTS = {
@@ -41,14 +42,33 @@ async function check(file) {
   } catch {
     return showAlert('That is not a WalletSlip file. Ask for the file that ends in .json, not the PDF.');
   }
+  await checkStatement(document);
+}
+
+async function checkStatement(statement) {
   $('#working').hidden = false;
   try {
-    show(await (await post('/api/verify', document)).json());
+    show(await (await post('/api/verify', statement)).json());
   } catch (error) {
     showAlert(error.message);
   } finally {
     $('#working').hidden = true;
   }
+}
+
+// Opened from a check link: the statement is after the "#", so check it straight away.
+async function checkLinked() {
+  const packed = fromAddress(location.hash);
+  if (!packed || !$('#working').hidden) return;
+  showAlert('');
+  $('#report').hidden = true;
+  let statement;
+  try {
+    statement = await unpack(packed);
+  } catch (error) {
+    return showAlert(error.message);
+  }
+  await checkStatement(statement);
 }
 
 const drop = $('#drop');
@@ -63,3 +83,5 @@ for (const name of ['dragover', 'dragleave', 'drop']) {
     if (name === 'drop') check(event.dataTransfer.files[0]);
   });
 }
+checkLinked();
+window.addEventListener('hashchange', checkLinked);

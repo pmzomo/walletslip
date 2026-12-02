@@ -34,6 +34,7 @@
     <h2>Checking a statement</h2>
     <ol><li><strong>Wallet approval:</strong> the wallet's signature matches this exact statement.</li><li><strong>Payments on Solana:</strong> every amount, time and sender is read again.</li><li><strong>Kind of payment:</strong> none look like swaps, or like transactions the wallet signed itself.</li><li><strong>Values:</strong> every price is looked up again. For Kenyan shillings, so are the bank's rate and its date, which must match. For prices and rates, a difference of up to 1% is allowed, because old figures can be corrected.</li><li><strong>Totals:</strong> everything adds up.</li></ol>
     <p>A statement is "Verified" only if all five checks are completed and pass.</p>
+    <p>A signed statement's PDF has a check link. It carries the whole statement after the "#", which browsers never send to a server, so whoever opens it does not need the file. The Check page then checks it the same way, and nothing is saved. A very long statement has no link, and is checked with its file.</p>
     <h2>What it cannot prove</h2>
     <p>It cannot prove who the owner or senders are, why someone was paid, or that there is no other income. Someone can send money to themselves from a wallet they did not list. Checking again also cannot see whether the owner paid a sender back. That is why the Check page shows who sent the money.</p>
     <h2>Your privacy</h2>

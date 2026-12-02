@@ -1,10 +1,11 @@
 import { $, bankSource, cents, explorer, fromCents, group, h, money, post, renderStatement, senders, shortPrice, showAlert,
   when, workingPrice } from './common.js';
-import { connectWallet, signMessage } from './wallet.js';
+import { checkLink } from './link.js';
+import { connectWallet, hasWallet, signMessage, walletAppLinks } from './wallet.js';
 
 let options = null;
 let scan = null;        // the last scan's results
-let made = null;        // { payload, fingerprint, message, signature }
+let made = null;        // { payload, fingerprint, message, signature, link }
 let running = null;     // AbortController for the scan in progress
 const picked = new Map();  // payment id -> label
 
@@ -199,7 +200,7 @@ async function create(event) {
     const response = await post('/api/statement', { wallet: scan.wallet, first: scan.first, last: scan.last,
       currency: scan.currency, name: $('#name').value,
       selected: [...picked].map(([id, label]) => ({ id, label })) });
-    made = { ...(await response.json()), signature: '' };
+    made = { ...(await response.json()), signature: '', link: null };
     renderMade();
     go(3);
   } catch (error) {
@@ -214,12 +215,14 @@ function renderMade() {
   const { payload, fingerprint, signature } = made;
   $('#sign-box').classList.toggle('good', Boolean(signature));
   $('#sign-box').querySelector('strong').textContent = signature ? 'Signed' : 'Sign it so people can trust it';
-  $('#sign-box').querySelector('p').textContent = signature
-    ? 'Your statement is signed. Any change to it will fail the check. Download the file now.'
-    : 'Your wallet app will ask you to approve a message. It is free and cannot move your money.';
+  $('#sign-box').querySelector('p').textContent = !signature
+    ? 'Your wallet app will ask you to approve a message. It is free and cannot move your money.'
+    : made.link ? 'Your statement is signed. Its PDF has a link that checks it, and you can also download the file. '
+      + 'Any change to it will fail the check.'
+      : 'Your statement is signed. Any change to it will fail the check. Download the file now.';
   $('#sign').hidden = Boolean(signature);
-  renderStatement($('#statement'), payload, { fingerprint,
-    signed: signature ? 'Yes. Use the file to check it.' : 'No' });
+  renderStatement($('#statement'), payload, { fingerprint, link: made.link,
+    signed: !signature ? 'No' : made.link ? 'Yes' : 'Yes. Use the file to check it.' });
   renderExtras(payload);
 }
 
@@ -269,6 +272,9 @@ async function sign() {
   $('#sign').disabled = true;
   try {
     made.signature = await signMessage(made.payload.wallet, made.message);
+    // Older browsers cannot pack a link. The file still works there.
+    made.link = await checkLink({ payload: made.payload, signature: made.signature, fingerprint: made.fingerprint },
+      location.origin).catch(() => null);
     renderMade();
   } catch (error) {
     showAlert(error.message);
@@ -327,6 +333,13 @@ async function start() {
   document.querySelectorAll('[data-restart]').forEach((b) => b.addEventListener('click', restart));
   $('#preset').addEventListener('change', () => { $('#dates').hidden = $('#preset').value !== 'custom'; });
   $('#first').max = $('#last').max = day(new Date());
+  // On a phone, signing only works inside a wallet app's own browser, so say so before any work is done.
+  if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && !hasWallet()) {
+    $('#open-in').replaceChildren('To sign your statement later, open WalletSlip in your wallet app: ',
+      ...walletAppLinks(location.href, location.origin).flatMap(([name, href], i) => [i ? ' or ' : '',
+        h('a', { href, rel: 'noopener' }, name)]), '. You can still look up payments here.');
+    $('#open-in').hidden = false;
+  }
   $('#connect').addEventListener('click', async () => {
     showAlert('');
     try {

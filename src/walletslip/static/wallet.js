@@ -6,6 +6,17 @@ function installed() {
   return [...new Set(found)].filter((wallet) => typeof wallet?.connect === 'function');
 }
 
+export const hasWallet = () => installed().length > 0;
+
+// Official "browse" links that open this page inside a wallet app's own browser, where WalletSlip can ask it to sign.
+// See docs.phantom.com/phantom-deeplinks/other-methods/browse and docs.solflare.com (deeplinks, browse).
+export function walletAppLinks(href, origin) {
+  const page = encodeURIComponent(href);
+  const ref = encodeURIComponent(origin);
+  return [['Phantom', `https://phantom.app/ul/browse/${page}?ref=${ref}`],
+    ['Solflare', `https://solflare.com/ul/v1/browse/${page}?ref=${ref}`]];
+}
+
 const cancelled = (error) => error?.code === 4001 || /reject|cancel|denied|closed/i.test(error?.message || '');
 
 export async function connectWallet(wanted) {
