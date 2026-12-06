@@ -2,6 +2,8 @@
 
 **Turn the crypto payments in your Solana wallet into an income statement that anyone can check.**
 
+Try it: **https://wslip.sayaricyber.co.ke**
+
 People paid in crypto often need to show what they earned: to rent a home, get a loan or do their accounts. A wallet
 history does not show what each payment was worth when it arrived, and a screenshot is easy to fake.
 
