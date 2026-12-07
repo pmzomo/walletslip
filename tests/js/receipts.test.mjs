@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
 import { post, postJson, signedLink } from '../../src/walletslip/static/common.js';
-import { RECEIPT_WAIT, checkLines, cursorOf, linksIn, matchReceipt, restoreCursor, verdict }
+import { MAX_LINKS, RECEIPT_WAIT, UNCHECKED, checkLines, cursorOf, linksIn, matchReceipt, restoreCursor, verdict }
   from '../../src/walletslip/static/receipts.js';
 
 const ORIGIN = 'https://walletslip.example';
@@ -178,27 +178,63 @@ test('more receipts than the server checks in a minute get through when pasted a
   assert.equal(minute, 10);
 });
 
-test('a paste is never cut short: a valid receipt after 249 other links is still found', async () => {
-  const junk = Array.from({ length: 249 }, (_, n) => `junk-${n}`);
+test('a paste is never cut short: a valid receipt as the last of 200 links is still found', async () => {
+  const junk = Array.from({ length: MAX_LINKS - 1 }, (_, n) => `junk-${n}`);
   const pasted = [...junk, `  ${link()}  `].join(String.fromCharCode(10));  // one link a line, as pasted
   const lines = linksIn(pasted);
-  assert.equal(lines.length, 250);
+  assert.equal(lines.length, MAX_LINKS);
   const done = await checkLines(lines, SCAN, async () => ({ overall: 'both' }), () => true);
-  assert.equal(done.results.length, 250);
-  assert.equal(done.results[249][0], 'pass');
+  assert.equal(done.results.length, MAX_LINKS);
+  assert.equal(done.results[MAX_LINKS - 1][0], 'pass');
   assert.equal(done.attached.size, 1);
   assert.equal(done.unchecked, false);
+  assert.equal(done.why, '');
+});
+
+test('a paste longer than a statement can use is refused in one line, and the statement waits', async () => {
+  let asked = 0;
+  const lines = [...Array.from({ length: MAX_LINKS }, (_, n) => `junk-${n}`), link()];
+  const shown = [];
+  const done = await checkLines(lines, SCAN, async () => { asked += 1; return { overall: 'both' }; }, () => true,
+    (results, changed) => shown.push([results.length, changed]));
+  assert.equal(asked, 0);
+  assert.deepEqual(shown, [[1, undefined]]);
+  assert.equal(done.results.length, 1);
+  assert.match(done.results[0][1], /You pasted 201 links, and a statement can use at most 200 signed receipts/);
+  assert.equal(done.attached.size, 0);
+  assert.equal(done.unchecked, true);
+  assert.equal(done.why, done.results[0][1]);
+});
+
+test('a huge paste costs no more than a short one', async () => {
+  const lines = linksIn(Array.from({ length: 100_000 }, (_, n) => `word${n}`).join(' '));
+  let drawn = 0;
+  const started = Date.now();
+  const done = await checkLines(lines, SCAN, async () => ({ overall: 'both' }), () => true,
+    (results) => { drawn += results.length; });
+  assert.ok(Date.now() - started < 1000);
+  assert.equal(drawn, 1);
+  assert.match(done.why, /You pasted 100000 links/);
+});
+
+test('the lines are drawn once, then only the lines that changed', async () => {
+  const shown = [];
+  const lines = [link(), 'not a link', link({ purpose: 'Logo design, final' })];
+  await checkLines(lines, SCAN, async () => ({ overall: 'both' }), () => true,
+    (results, changed) => shown.push(changed));
+  assert.deepEqual(shown, [undefined, [0], [1], [2, 0]]);  // the last link replaced the first, so both lines changed
 });
 
 test('links the time limit does not reach are marked, and the statement waits for them', async () => {
   let clock = 0;
-  const lines = Array.from({ length: 250 }, (_, n) => link({ purpose: `Invoice ${n}` }));
+  const lines = Array.from({ length: MAX_LINKS }, (_, n) => link({ purpose: `Invoice ${n}` }));
   const slow = async () => { clock += 1_000; return { overall: 'both' }; };
   const done = await checkLines(lines, SCAN, slow, () => true, () => {}, { budget: 180_000, now: () => clock });
   const reached = done.results.filter(([kind]) => kind !== 'fail').length;
   assert.equal(reached, 180);
   assert.ok(done.results.slice(180).every(([kind, text]) => kind === 'fail' && /took more than 3 minutes/.test(text)));
   assert.equal(done.unchecked, true);
+  assert.equal(done.why, UNCHECKED);
 });
 
 // ------------------------------------------------------------------------------------- the requests

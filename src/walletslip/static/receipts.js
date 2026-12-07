@@ -5,6 +5,9 @@ import { group, signedBy, signedFrom, when } from './common.js';
 
 export const RECEIPT_WAIT = 60_000;   // milliseconds to wait for WalletSlip to check one receipt
 export const BATCH_WAIT = 180_000;    // and for all the receipts pasted at once
+export const MAX_LINKS = 200;         // the most payments a statement can have, so the most receipts it can use
+export const UNCHECKED = 'Some signed receipts could not be checked. Paste them again, or remove them, then create '
+  + 'your statement.';
 
 // The links in what was pasted, one for each word. Every one is kept: a paste is never cut short, because a receipt
 // after the cut would be missed while the statement went ahead. checkLines' time limit bounds the work instead.
@@ -63,8 +66,9 @@ export function verdict(answer) {
 
 // Checks pasted links one after another. `check(found)` asks WalletSlip about one receipt: it gives the answer, or
 // throws an Error with the reason (and the HTTP status, if WalletSlip answered). `isCurrent()` says whether these are
-// still the links pasted: if they changed while one was being checked, this gives null. `show(results)` draws the
-// lines as they are checked. A later link for the same payment replaces an earlier one.
+// still the links pasted: if they changed while one was being checked, this gives null. `show(results, changed)` draws
+// the lines: all of them first (changed is undefined), then only the lines each step changed, so a long paste is
+// drawn once, not once a link. A later link for the same payment replaces an earlier one.
 //
 // However many links are pasted, this ends within `budget` milliseconds: `check(found, wait)` is told how long it may
 // take, at most RECEIPT_WAIT and never more than is left. At the first receipt that cannot be checked (too slow, or
@@ -72,12 +76,22 @@ export function verdict(answer) {
 // all say "Not checked", so the statement waits until they are pasted again. `known` keeps WalletSlip's answers that
 // judged a link, by link: a link pasted again is not checked again, so each paste gets further, even past the
 // server's limit of requests a minute.
+//
+// A statement can use at most `most` signed receipts, one for each payment, so a paste of more links is not checked
+// at all: one line says so, and nothing is left out quietly. `why` is what the statement says while it waits, or ''.
 export async function checkLines(lines, scan, check, isCurrent, show = () => {},
-  { budget = BATCH_WAIT, now = () => Date.now(), known = new Map() } = {}) {
-  const results = lines.map(() => ['wait', 'Checking this receipt…']);
+  { budget = BATCH_WAIT, now = () => Date.now(), known = new Map(), most = MAX_LINKS } = {}) {
   const attached = new Map();  // payment id -> { from, invoice, purpose, signatures }
   const linkFor = new Map();   // payment id -> the link its receipt came from
   const lineOf = new Map();    // payment id -> the line its receipt came from
+  if (lines.length > most) {
+    const why = `You pasted ${lines.length} links, and a statement can use at most ${most} signed receipts, one for each `
+      + 'payment. Paste fewer links, then try again.';
+    const results = [['fail', why]];
+    show(results);
+    return { results, attached, linkFor, unchecked: true, why };
+  }
+  const results = lines.map(() => ['wait', 'Checking this receipt…']);
   const started = now();
   let unchecked = false;
   let stopped = '';            // why the rest of the links are not checked
@@ -85,6 +99,7 @@ export async function checkLines(lines, scan, check, isCurrent, show = () => {},
   for (const [i, line] of lines.entries()) {
     const { problem, payment, found } = matchReceipt(line, scan);
     const left = budget - (now() - started);
+    const changed = [i];
     if (problem) {
       results[i] = ['fail', problem];
     } else if (!known.has(line.trim()) && (stopped || left <= 0)) {
@@ -112,7 +127,10 @@ export async function checkLines(lines, scan, check, isCurrent, show = () => {},
         results[i] = ['fail', judged.wrong];
       } else {
         const { claim, signatures } = found;
-        if (lineOf.has(payment.id)) results[lineOf.get(payment.id)] = ['note', 'Replaced by a later link for the same payment.'];
+        if (lineOf.has(payment.id)) {
+          results[lineOf.get(payment.id)] = ['note', 'Replaced by a later link for the same payment.'];
+          changed.push(lineOf.get(payment.id));
+        }
         lineOf.set(payment.id, i);
         linkFor.set(payment.id, line.trim());
         attached.set(payment.id, { from: claim.from, invoice: claim.invoice, purpose: claim.purpose,
@@ -121,9 +139,9 @@ export async function checkLines(lines, scan, check, isCurrent, show = () => {},
           + receiptWords(attached.get(payment.id))];
       }
     }
-    show(results);
+    show(results, changed);
   }
-  return { results, attached, linkFor, unchecked };
+  return { results, attached, linkFor, unchecked, why: unchecked ? UNCHECKED : '' };
 }
 
 // Where the cursor is in a field being typed in, so it can be put back after the list is drawn again. Only fields

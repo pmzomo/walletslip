@@ -1,7 +1,8 @@
 import { $, bankSource, cents, explorer, fromCents, group, h, money, post, postJson, receiptLink, renderStatement, senders,
   short, shortPrice, showAlert, signedBy, signedLink, when, workingPrice } from './common.js';
 import { checkLink } from './link.js';
-import { RECEIPT_WAIT, checkLines, cursorOf, linksIn, receiptWords, restoreCursor } from './receipts.js';
+import { MAX_LINKS, RECEIPT_WAIT, UNCHECKED, checkLines, cursorOf, linksIn, receiptWords, restoreCursor }
+  from './receipts.js';
 import { connectWallet, hasWallet, signAs, signMessage, walletAppLinks } from './wallet.js';
 
 let options = null;
@@ -13,7 +14,7 @@ const attached = new Map();  // payment id -> a signed receipt for it: { from, i
 const fromReceipts = new Set();  // payments selected only because a signed receipt was pasted for them
 let reading = 0;       // which paste of receipt links is being checked; an older check's answer is dropped
 let checking = null;   // the check of the pasted receipts, while it runs
-let unfinished = false;  // the last check of the pasted receipts stopped before every receipt was checked
+let waitingFor = '';  // why the statement must wait for the pasted receipts, or '' when it need not
 const judged = new Map();  // link -> WalletSlip's answer, for links it judged: pasted again, they are not checked again
 const linkFor = new Map();  // payment id -> the link its attached receipt came from
 const drafts = new Map();   // payment id -> { invoice, purpose } typed into its receipt form so far
@@ -44,7 +45,7 @@ function restart() {
   drafts.clear();
   signing = null;
   reading += 1;
-  unfinished = false;
+  waitingFor = '';
   judged.clear();
   $('#receipts').value = '';
   $('#receipts-found').replaceChildren();
@@ -129,7 +130,7 @@ async function find(event) {
     drafts.clear();
     signing = null;
     reading += 1;
-    unfinished = false;
+    waitingFor = '';
     scan.payments.filter((p) => p.suggested).forEach((p) => picked.set(p.id, ''));
     renderReview();
     go(2);
@@ -200,12 +201,26 @@ async function checkReceipts(turn) {
   attached.clear();
   linkFor.clear();
   const lines = linksIn($('#receipts').value);
-  const show = (results) => $('#receipts-found').replaceChildren(...results.map(([kind, text]) => h('li', { class: kind },
-    text)));
-  show(lines.map(() => ['wait', 'Checking this receipt…']));  // first, so nothing from the last check is left showing
+  const most = options.max_payments || MAX_LINKS;
+  // The lines are drawn once, then each one is changed in place as it is checked: never the whole list again.
+  let items = [];
+  const show = (results, changed) => {
+    if (!changed || items.length !== results.length) {
+      items = results.map(([kind, text]) => h('li', { class: kind }, text));
+      $('#receipts-found').replaceChildren(...items);
+      return;
+    }
+    for (const i of changed) {
+      items[i].className = results[i][0];
+      items[i].textContent = results[i][1];
+    }
+  };
+  // First, so nothing from the last check is left showing. A paste over the limit is not drawn line by line: checkLines
+  // says in one line that it is too long.
+  show(lines.length > most ? [] : lines.map(() => ['wait', 'Checking this receipt…']));
   renderReview();
   const done = await checkLines(lines, scan, (found, wait) => postJson('/api/receipt/check', found, wait),
-    () => turn === reading, show, { known: judged });
+    () => turn === reading, show, { known: judged, most });
   if (!done) return;  // the links changed while one was being checked
   for (const [id, receipt] of done.attached) {
     attached.set(id, receipt);
@@ -215,19 +230,19 @@ async function checkReceipts(turn) {
       fromReceipts.add(id);
     }
   }
-  unfinished = done.unchecked;
+  waitingFor = done.why;
   renderReview();
 }
 
 function readReceipts() {
   reading += 1;
   const turn = reading;
-  unfinished = false;
+  waitingFor = '';
   checking = checkReceipts(turn).catch(() => {
     if (turn !== reading) return;
     // Never leave a receipt waiting. Receipts are attached only once every one is checked, so none is: each line that
     // is not a refusal says so, and the statement waits until the links are pasted again.
-    unfinished = true;
+    waitingFor = UNCHECKED;
     document.querySelectorAll('#receipts-found li:not(.fail)').forEach((line) => {
       line.className = 'fail';
       line.textContent = 'We could not finish checking this receipt. Paste it again.';
@@ -403,10 +418,7 @@ async function create(event) {
     current = checking;
     await current;
   }
-  if (unfinished) {
-    return showAlert('Some signed receipts could not be checked. Paste them again, or remove them, then create your '
-      + 'statement.');
-  }
+  if (waitingFor) return showAlert(waitingFor);
   if (!picked.size) return showAlert('Choose at least one payment.');
   if (picked.size > options.max_payments) {
     return showAlert(`A statement can have up to ${options.max_payments} payments. Choose fewer, or a shorter period.`);
