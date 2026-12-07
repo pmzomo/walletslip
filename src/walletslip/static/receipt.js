@@ -285,7 +285,8 @@ function renderChecked(box) {
   }
   if (checked?.overall === 'both' || checked?.overall === 'one') {
     parts.push(h('h3', {}, 'Add it to your income statement'),
-      h('p', {}, `When you make a statement for ${short(claim.to)}, paste this link under "Signed receipts". The `
+      h('p', {}, `When you make a statement for ${short(claim.to)}, paste this link in step 2, under "Do you have `
+        + 'signed receipts for these payments?". You can also make a signed receipt right there, from the payment. The '
         + 'statement then shows the invoice and what the payment was for, and anyone who checks the statement checks '
         + 'these signatures too. ', h('a', { href: '/' }, 'Make a statement')));
   }
@@ -445,6 +446,7 @@ async function copy() {
 
 async function start() {
   $('#ask').addEventListener('submit', ask);
+  $('#ask button[type=submit]').disabled = false;  // a click before this script ran would have reloaded the page
   $('#share').addEventListener('click', share);
   $('#copy').addEventListener('click', copy);
   $('#print').addEventListener('click', () => window.print());

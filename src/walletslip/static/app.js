@@ -112,11 +112,18 @@ async function find(event) {
       }
     }
     // Never show part of a list as if it were complete.
-    if (!result) throw new Error('The connection stopped before we finished. Nothing was left out: please try again.');
+    if (!result) {
+      throw new Error('The connection stopped before we finished, so we show nothing rather than part of the list. '
+        + 'Please try again.');
+    }
     scan = result;
     picked.clear();
     attached.clear();
     fromReceipts.clear();
+    linkFor.clear();
+    drafts.clear();
+    signing = null;
+    reading += 1;
     scan.payments.filter((p) => p.suggested).forEach((p) => picked.set(p.id, ''));
     renderReview();
     go(2);
@@ -144,7 +151,8 @@ function row(payment) {
   const priced = payment.value !== null;
   const box = h('input', { type: 'checkbox', id: `p-${payment.id}`, checked: picked.has(payment.id),
     disabled: !priced });
-  const label = h('input', { class: 'label', maxlength: 80, placeholder: 'Add a label, such as the client',
+  const label = h('input', { class: 'label', id: `label-${payment.id}`, maxlength: 80,
+    placeholder: 'Add a label, such as the client',
     'aria-label': `Label for the payment on ${when(payment.received_at)}`, value: picked.get(payment.id) || '',
     oninput: () => picked.has(payment.id) && picked.set(payment.id, label.value) });
   label.hidden = !picked.has(payment.id);
@@ -278,7 +286,8 @@ function readReceipts() {
 
 // ------------------------------------------------------------------------------------- making a receipt here
 // A payment that can have a signed receipt: one sender paid this wallet, and it has a price for the statement.
-const canSign = (payment) => !payment.reason && payment.senders.length === 1 && payment.value !== null;
+const canSign = (payment) => ['payment', 'two_way'].includes(payment.kind) && payment.senders.length === 1
+  && payment.value !== null;
 
 function receiptPart(payment) {
   if (!canSign(payment)) return null;
@@ -391,6 +400,17 @@ async function payerSignsHere(event, payment) {
 }
 
 function renderReview() {
+  const typing = document.activeElement?.id ? document.activeElement : null;
+  const where = typing && 'selectionStart' in typing ? [typing.selectionStart, typing.selectionEnd] : null;
+  drawReview();
+  const again = typing && document.getElementById(typing.id);
+  if (again && again !== typing) {
+    again.focus();
+    if (where) again.setSelectionRange(...where);
+  }
+}
+
+function drawReview() {
   const likely = scan.payments.filter((p) => p.suggested);
   const unsure = scan.payments.filter((p) => !p.suggested);
   $('#found').textContent = scan.payments.length
@@ -601,6 +621,7 @@ async function start() {
     $('#currency').replaceChildren(...Object.entries(options.currencies)
       .map(([code, name]) => h('option', { value: code }, `${name} (${code.toUpperCase()})`)));
     $('#wallet-hint').append(` Supports ${options.assets.map((a) => a.symbol).join(', ')}.`);
+    $('#find button[type=submit]').disabled = false;  // a click before this would have reloaded the page
     if (!options.full_history) $('#wallet-hint').append(' Prices go back 365 days.');
   } catch {
     showAlert('Could not load WalletSlip. Please refresh the page.');
