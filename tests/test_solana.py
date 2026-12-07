@@ -284,3 +284,18 @@ def test_stopping_early_stops_reading(reader, rpc):
 def test_bad_addresses_are_refused(text):
     with pytest.raises(SolanaError, match='not a valid Solana wallet'):
         solana.clean_address(text)
+
+
+def test_a_long_running_store_clears_out_what_has_expired_by_itself():
+    """Expired entries were only removed when the server started, so a server left running kept every one."""
+    from walletslip.store import Store
+    now = [100.0]
+    store = Store(clock=lambda: now[0])
+    store.put('old', 1, 10)
+    now[0] = 200.0
+    store.put('new', 2, 10_000)                        # within the hour: nothing is cleared yet
+    assert store._db.execute('SELECT COUNT(*) FROM cache').fetchone()[0] == 2
+    now[0] = 100.0 + 3601
+    store.put('later', 3, 10_000)                      # an hour on: the expired one goes
+    assert store._db.execute('SELECT key FROM cache ORDER BY key').fetchall() == [('later',), ('new',)]
+    assert store.get('new') == 2 and store.get('later') == 3 and store.get('old') is None

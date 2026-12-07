@@ -1,7 +1,8 @@
-import { $, h, money, post, renderStatement, senders, showAlert } from './common.js';
+import { $, STATEMENT_WAIT, h, money, postJson, renderStatement, senders, showAlert } from './common.js';
 import { fromAddress, unpack } from './link.js';
 
 const MAX_BYTES = 900_000;
+let checking = 0;  // which check is the latest: a newer file or link replaces an older one, whose answer is dropped
 const VERDICTS = {
   verified: ['Verified', 'Every check passed. Please also read what this does not prove, below.'],
   problem: ['Do not rely on this statement', 'At least one check failed. See the details below.'],
@@ -31,44 +32,54 @@ function show(report) {
   box.focus();
 }
 
-async function check(file) {
-  if (!file || !$('#working').hidden) return;
+// A new file or link replaces whatever was being checked: its answer, when it comes, is dropped.
+function begin() {
+  checking += 1;
   showAlert('');
   $('#report').hidden = true;
+  $('#working').hidden = true;
+  return checking;
+}
+
+async function check(file) {
+  if (!file) return;
+  const mine = begin();
   if (file.size > MAX_BYTES) return showAlert('That file is too big to be a WalletSlip statement.');
   let document;
   try {
     document = JSON.parse(await file.text());
   } catch {
-    return showAlert('That is not a WalletSlip file. Ask for the file that ends in .json, not the PDF.');
+    if (mine === checking) showAlert('That is not a WalletSlip file. Ask for the file that ends in .json, not the PDF.');
+    return;
   }
-  await checkStatement(document);
+  if (mine === checking) await checkStatement(document, mine);
 }
 
-async function checkStatement(statement) {
+async function checkStatement(statement, mine) {
   $('#working').hidden = false;
   try {
-    show(await (await post('/api/verify', statement)).json());
+    const report = await postJson('/api/verify', statement, STATEMENT_WAIT);
+    if (mine === checking) show(report);
   } catch (error) {
-    showAlert(error.message);
+    if (mine === checking) showAlert(error.message);
   } finally {
-    $('#working').hidden = true;
+    if (mine === checking) $('#working').hidden = true;
   }
 }
 
 // Opened from a check link: the statement is after the "#", so check it straight away.
 async function checkLinked() {
   const packed = fromAddress(location.hash);
-  if (!packed || !$('#working').hidden) return;
-  showAlert('');
-  $('#report').hidden = true;
+  if (!packed) return;
+  const mine = begin();
   let statement;
   try {
     statement = await unpack(packed);
   } catch (error) {
-    return showAlert(error.message);
+    if (mine === checking) showAlert(error.message);
+    return;
   }
-  await checkStatement(statement);
+  if (mine === checking) await checkStatement(statement, mine);
 }
 
 const drop = $('#drop');

@@ -85,6 +85,14 @@ class SelectedIn(BaseModel):
     receipt: dict[str, Any] | None = None  # a signed receipt for this payment, checked by signed.for_statement
 
 
+class ReceiptIn(BaseModel):
+    """A receipt asked for in the body of the request, not its address: web servers log addresses, so a wallet address
+    there would end up in the logs."""
+    signature: Short
+    wallet: Short = ''
+    currency: Short = 'usd'
+
+
 class ClaimIn(BaseModel):
     signature: Short
     to: Short
@@ -355,8 +363,7 @@ def create_app(settings: Settings | None = None, reader: Reader | None = None,
         finally:
             slots.release()
 
-    @app.get('/api/receipt/{signature}')
-    def make_receipt(signature: str, wallet: Short = '', currency: Short = 'usd'):
+    def receipt_for(signature: str, wallet: str, currency: str):
         if len(signature) > 100:
             raise receipt.ReceiptError('That is not a Solana transaction ID or link.')
         if not slots.acquire(blocking=False):
@@ -365,6 +372,16 @@ def create_app(settings: Settings | None = None, reader: Reader | None = None,
             return receipt.build(reader, prices, signature, wallet=wallet.strip(), currency=currency)
         finally:
             slots.release()
+
+    @app.post('/api/receipt')
+    def make_receipt(body: ReceiptIn):
+        """What the receipt page asks for: the wallet stays out of the address, so out of the web server's logs."""
+        return receipt_for(body.signature, body.wallet, body.currency)
+
+    @app.get('/api/receipt/{signature}')
+    def make_receipt_by_address(signature: str, wallet: Short = '', currency: Short = 'usd'):
+        """The same, for links and tools made before the POST. A wallet given here is in the address, so in the logs."""
+        return receipt_for(signature, wallet, currency)
 
     @app.post('/api/receipt/claim')
     def receipt_claim(body: ClaimIn):

@@ -116,7 +116,19 @@ export async function postJson(url, body, wait) {
   return answer;
 }
 
-async function send(url, body, signal, wait, read) {
+// A GET that reads its answer within `wait` milliseconds, so a page never waits for ever on one.
+export async function getJson(url, wait) {
+  const { answer } = await send(url, undefined, null, wait, true, 'GET');
+  return answer;
+}
+
+// How long the longer requests may take: making a statement or checking one reads up to 200 payments from Solana's
+// free servers, and a receipt reads its transaction and prices. Long, but never for ever.
+export const STATEMENT_WAIT = 600_000;
+export const RECEIPT_LOAD_WAIT = 120_000;
+export const QUICK_WAIT = 30_000;
+
+async function send(url, body, signal, wait, read, method = 'POST') {
   // With no wait, the caller's own signal goes to the request, so it can still stop the answer being read after this
   // returns, as a scan's Stop button does. With a wait, a timer can stop it too.
   const stop = wait ? new AbortController() : null;
@@ -124,8 +136,9 @@ async function send(url, body, signal, wait, read) {
   const abort = () => stop.abort();
   if (stop) signal?.addEventListener('abort', abort);
   try {
-    const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body), signal: stop ? stop.signal : signal });
+    const response = await fetch(url, method === 'GET' ? { signal: stop ? stop.signal : signal }
+      : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        signal: stop ? stop.signal : signal });
     if (!response.ok) {
       const answer = await response.json().catch(() => ({}));
       throw Object.assign(new Error(answer.error || 'Something went wrong. Please try again.'),

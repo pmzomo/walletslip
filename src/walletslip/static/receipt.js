@@ -3,8 +3,8 @@
 // A receipt can also carry what the payment was for (an invoice number and a few words), signed by the receiver, the
 // payer or both. Those details and signatures live only in the link, after the "#". The page sends them to be checked,
 // and nothing is saved.
-import { $, bankSource, explorer, group, h, postJson, short, showAlert, signedFrom, signedLink, workingPrice }
-  from './common.js';
+import { $, QUICK_WAIT, RECEIPT_LOAD_WAIT, bankSource, explorer, getJson, group, h, postJson, short, showAlert, signedFrom,
+  signedLink, workingPrice } from './common.js';
 import { qrSvg } from './qr.js';
 import { RECEIPT_WAIT } from './receipts.js';
 import { hasWallet, signAs, walletAppLinks } from './wallet.js';
@@ -15,6 +15,7 @@ const PRICE_SOURCE = () => h('a', { href: 'https://www.coingecko.com?utm_source=
 let receipt = null;
 let signed = null;   // { claim, signatures } from the link, when it carries signed details
 let checked = null;  // the check of those details, from the server
+let loading = 0;     // which load of the receipt is the latest: an older one's answer is dropped
 
 // ------------------------------------------------------------------------------------- small helpers
 const strip = (text) => String(text).replace(/^-/, '');
@@ -377,11 +378,12 @@ function linkFor(signature, currency, wallet) {
 }
 
 async function load(signature) {
+  loading += 1;
+  const mine = loading;
   const options = new URLSearchParams(location.hash.slice(1));
   const currency = options.get('in') || 'usd';
   const wallet = options.get('for') || '';
-  signed = signedFrom(options, signature);
-  checked = null;
+  const linked = signedFrom(options, signature);
   $('#tx').value = signature;
   $('#wallet').value = wallet;
   if ([...$('#currency').options].some((o) => o.value === currency)) $('#currency').value = currency;
@@ -390,13 +392,13 @@ async function load(signature) {
   $('#working').hidden = false;
   showAlert('');
   try {
-    const query = new URLSearchParams({ currency });
-    if (wallet) query.set('wallet', wallet);
-    const [response, check] = await Promise.all([
-      fetch(`/api/receipt/${encodeURIComponent(signature)}?${query}`),
-      signed ? postJson('/api/receipt/check', signed, RECEIPT_WAIT).catch((error) => ({ error })) : null]);
-    const answer = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(answer.error || 'Something went wrong. Please try again.');
+    // In the body, not the address: web servers log addresses, and the wallet should not be in those logs.
+    const [answer, check] = await Promise.all([
+      postJson('/api/receipt', { signature, wallet, currency }, RECEIPT_LOAD_WAIT),
+      linked ? postJson('/api/receipt/check', linked, RECEIPT_WAIT).catch((error) => ({ error })) : null]);
+    if (mine !== loading) return;  // the link changed meanwhile: the newer load draws the page
+    signed = linked;
+    checked = null;
     if (check?.error) {  // the receipt itself is fine; only its signed details could not be checked
       showAlert(check.error.message || 'The signed details in this link could not be checked.');
       signed = null;
@@ -405,10 +407,11 @@ async function load(signature) {
     }
     render(answer);
   } catch (error) {
+    if (mine !== loading) return;
     $('#ask').hidden = false;
-    showAlert(error instanceof TypeError ? 'Could not reach WalletSlip. Check your internet connection.' : error.message);
+    showAlert(error.message);
   } finally {
-    $('#working').hidden = true;
+    if (mine === loading) $('#working').hidden = true;
   }
 }
 
@@ -452,15 +455,16 @@ async function start() {
   $('#copy').addEventListener('click', copy);
   $('#print').addEventListener('click', () => window.print());
   try {
-    const answer = await (await fetch('/api/options')).json();
+    const answer = await getJson('/api/options', QUICK_WAIT);
     $('#currency').replaceChildren(...Object.entries(answer.currencies)
       .map(([code, name]) => h('option', { value: code }, `${name} (${code.toUpperCase()})`)));
   } catch {
     $('#currency').replaceChildren(h('option', { value: 'usd' }, 'US dollar (USD)'));
   }
   const found = decodeURIComponent(location.pathname.replace(/^\/receipt\/?/, '')).match(SIGNATURE);
-  if (found) await load(found[0]);
+  // Listen first: a link that changes while the first receipt loads must load too, and the newest load wins.
   window.addEventListener('hashchange', () => found && load(found[0]));
+  if (found) await load(found[0]);
 }
 
 start();

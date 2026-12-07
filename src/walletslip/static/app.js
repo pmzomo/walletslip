@@ -1,5 +1,6 @@
-import { $, bankSource, cents, explorer, fromCents, group, h, money, post, postJson, receiptLink, renderStatement, senders,
-  short, shortPrice, showAlert, signedBy, signedLink, when, workingPrice } from './common.js';
+import { $, QUICK_WAIT, STATEMENT_WAIT, bankSource, cents, explorer, fromCents, getJson, group, h, money, post, postJson,
+  receiptLink, renderStatement, senders, short, shortPrice, showAlert, signedBy, signedLink, when, workingPrice }
+  from './common.js';
 import { checkLink } from './link.js';
 import { MAX_LINKS, RECEIPT_WAIT, UNCHECKED, checkLines, cursorOf, linksIn, receiptWords, restoreCursor }
   from './receipts.js';
@@ -19,6 +20,10 @@ const judged = new Map();  // link -> WalletSlip's answer, for links it judged: 
 const linkFor = new Map();  // payment id -> the link its attached receipt came from
 const drafts = new Map();   // payment id -> { invoice, purpose } typed into its receipt form so far
 let signing = null;         // the payment whose receipt form is open
+// "Start again" begins a new session. A flow that waits (for WalletSlip, Solana or a wallet app) notes the session it
+// began in, and drops its answer if the person has started again meanwhile, so an old answer never lands on a new
+// statement, or on a page with no scan at all.
+let session = 0;
 
 const day = (date) => date.toISOString().slice(0, 10);
 
@@ -38,6 +43,7 @@ function go(step) {
 }
 
 function restart() {
+  session += 1;
   picked.clear();
   attached.clear();
   fromReceipts.clear();
@@ -92,6 +98,7 @@ async function find(event) {
   showAlert('');
   const [first, last] = period();
   running = new AbortController();
+  const mine = session;
   go(0);
   showProgress({ step: 'accounts' });
   try {
@@ -118,6 +125,7 @@ async function find(event) {
       }
     }
     // Never show part of a list as if it were complete.
+    if (mine !== session) return;
     if (!result) {
       throw new Error('The connection stopped before we finished, so we show nothing rather than part of the list. '
         + 'Please try again.');
@@ -332,15 +340,18 @@ async function signHere(event, payment) {
   }
   const button = form.querySelector('button[type=submit]');
   button.disabled = true;
+  const mine = session;
   try {
-    const made = await postJson('/api/receipt/claim', { signature: payment.signature, to: scan.wallet,
+    const claimed = await postJson('/api/receipt/claim', { signature: payment.signature, to: scan.wallet,
       asset: payment.asset, invoice, purpose }, RECEIPT_WAIT);
-    const { signature } = await signAs({ [made.claim.to]: 'receiver' }, made.message);
+    if (mine !== session) return;
+    const { signature } = await signAs({ [claimed.claim.to]: 'receiver' }, claimed.message);
+    if (mine !== session) return;
     signing = null;
     drafts.delete(payment.id);
-    await putLink(payment.id, signedLink({ claim: made.claim, signatures: { to: signature } }, scan.currency));
+    await putLink(payment.id, signedLink({ claim: claimed.claim, signatures: { to: signature } }, scan.currency));
   } catch (error) {
-    showAlert(error.message);
+    if (mine === session) showAlert(error.message);
   } finally {
     button.disabled = false;
   }
@@ -353,15 +364,18 @@ async function payerSignsHere(event, payment) {
   const claim = { version: 1, tx: payment.signature, from: receipt.from, to: scan.wallet, asset: payment.asset,
     amount: payment.amount, invoice: receipt.invoice, purpose: receipt.purpose };
   event.target.disabled = true;
+  const mine = session;
   try {
     const checked = await postJson('/api/receipt/check', { claim, signatures: { to: receipt.signatures.to } },
       RECEIPT_WAIT);
+    if (mine !== session) return;
     if (checked.overall !== 'one') throw new Error('This receipt did not pass its check, so it cannot be signed.');
     const { signature } = await signAs({ [claim.from]: 'payer' }, checked.message);
+    if (mine !== session) return;
     await putLink(payment.id, signedLink({ claim, signatures: { to: receipt.signatures.to, from: signature } },
       scan.currency));
   } catch (error) {
-    showAlert(error.message);
+    if (mine === session) showAlert(error.message);
   } finally {
     event.target.disabled = false;
   }
@@ -413,29 +427,33 @@ function toggleAll() {
 
 async function create(event) {
   event.preventDefault();
-  showAlert('');
-  for (let current = null; current !== checking;) {  // wait for the pasted receipts to be checked
-    current = checking;
-    await current;
-  }
-  if (waitingFor) return showAlert(waitingFor);
-  if (!picked.size) return showAlert('Choose at least one payment.');
-  if (picked.size > options.max_payments) {
-    return showAlert(`A statement can have up to ${options.max_payments} payments. Choose fewer, or a shorter period.`);
-  }
-  if (!$('#sure').checked) return showAlert('Please tick the box to confirm that these payments are your income.');
   const button = event.submitter || $('#confirm button[type=submit]');
+  if (button.disabled) return;  // already making one: a second click while it waits must not make another
   button.disabled = true;
+  showAlert('');
+  const mine = session;
   try {
-    const response = await post('/api/statement', { wallet: scan.wallet, first: scan.first, last: scan.last,
+    for (let current = null; current !== checking;) {  // wait for the pasted receipts to be checked
+      current = checking;
+      await current;
+    }
+    if (waitingFor) return showAlert(waitingFor);
+    if (!picked.size) return showAlert('Choose at least one payment.');
+    if (picked.size > options.max_payments) {
+      return showAlert(`A statement can have up to ${options.max_payments} payments. Choose fewer, or a shorter `
+        + 'period.');
+    }
+    if (!$('#sure').checked) return showAlert('Please tick the box to confirm that these payments are your income.');
+    const answer = await postJson('/api/statement', { wallet: scan.wallet, first: scan.first, last: scan.last,
       currency: scan.currency, name: $('#name').value,
       selected: [...picked].map(([id, label]) => ({ id, label, ...(attached.has(id) ? { receipt: attached.get(id) }
-        : {}) })) });
-    made = { ...(await response.json()), signature: '', link: null };
+        : {}) })) }, STATEMENT_WAIT);
+    if (mine !== session) return;
+    made = { ...answer, signature: '', link: null };
     renderMade();
     go(3);
   } catch (error) {
-    showAlert(error.message);
+    if (mine === session) showAlert(error.message);
   } finally {
     button.disabled = false;
   }
@@ -485,15 +503,17 @@ async function showLocal(event) {
   const target = $('#local-total');
   target.textContent = '';
   if (!code) return;
+  const mine = session;
   try {
-    const response = await fetch(`/api/rate/${code}`);
-    const answer = await response.json();
-    if (!response.ok) throw new Error(answer.error);
+    const answer = await getJson(`/api/rate/${encodeURIComponent(code)}`, QUICK_WAIT);
+    // another currency was chosen meanwhile, or the person started again: that answer is the one to show
+    if (event.target.value !== code || mine !== session) return;
     const total = (Number(made.payload.totals.value) * Number(answer.per_usd)).toFixed(2);
     target.textContent = `About ${money(total, code)} at today's rate (1 USD = ${group(answer.per_usd)} `
       + `${code.toUpperCase()}). We do not have past rates for this currency, so this is not its value when `
       + 'you were paid.';
   } catch (error) {
+    if (event.target.value !== code || mine !== session) return;
     target.textContent = error.message || 'Today\'s rate is not available. Please try again.';
   }
 }
@@ -501,14 +521,19 @@ async function showLocal(event) {
 async function sign() {
   showAlert('');
   $('#sign').disabled = true;
+  const mine = session;
+  const statement = made;
   try {
-    made.signature = await signMessage(made.payload.wallet, made.message);
+    const signature = await signMessage(statement.payload.wallet, statement.message);
+    if (mine !== session) return;
+    statement.signature = signature;
     // Older browsers cannot pack a link. The file still works there.
-    made.link = await checkLink({ payload: made.payload, signature: made.signature, fingerprint: made.fingerprint },
+    statement.link = await checkLink({ payload: statement.payload, signature, fingerprint: statement.fingerprint },
       location.origin).catch(() => null);
+    if (mine !== session) return;
     renderMade();
   } catch (error) {
-    showAlert(error.message);
+    if (mine === session) showAlert(error.message);
   } finally {
     $('#sign').disabled = false;
   }
@@ -585,9 +610,7 @@ async function start() {
     }
   });
   try {
-    const response = await fetch('/api/options');
-    if (!response.ok) throw new Error();
-    options = await response.json();
+    options = await getJson('/api/options', QUICK_WAIT);
     $('#currency').replaceChildren(...Object.entries(options.currencies)
       .map(([code, name]) => h('option', { value: code }, `${name} (${code.toUpperCase()})`)));
     $('#wallet-hint').append(` Supports ${options.assets.map((a) => a.symbol).join(', ')}.`);

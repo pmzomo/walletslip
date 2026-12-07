@@ -1,5 +1,6 @@
 """Receipts: what moved for each owner, what it was worth then and now, and the fee. Nothing is stored."""
 from decimal import Decimal as D
+from pathlib import Path
 
 import pytest
 
@@ -159,6 +160,20 @@ def test_the_receipt_api_and_pages(client, rpc):
         page = client.get(path)
         assert page.status_code == 200 and 'receipt.js' in page.text
     assert client.get('/api/receipt/' + 'x' * 101).status_code == 422
+
+
+def test_the_receipt_page_asks_with_the_wallet_in_the_body_so_it_stays_out_of_server_logs(client, rpc):
+    """Found in a review: the page asked for /api/receipt/<tx>?wallet=..., and web servers log addresses, so every
+    receipt opened left its wallet address in the server's logs."""
+    wallet = address()
+    signature = rpc.pay(wallet, 'USDC', 25_000_000, NOW - HOUR)
+    answer = client.post('/api/receipt', json={'signature': signature, 'wallet': wallet, 'currency': 'eur'})
+    assert answer.status_code == 200 and answer.json()['kind'] == 'received' and answer.json()['currency'] == 'eur'
+    assert answer.headers['cache-control'] == 'no-store'
+    assert client.post('/api/receipt', json={'signature': 'hello'}).json()['error'].startswith('That is not a Solana')
+    assert client.post('/api/receipt', json={'signature': 'x' * 101}).status_code == 422
+    page = (Path(__file__).parent.parent / 'src' / 'walletslip' / 'static' / 'receipt.js').read_text(encoding='utf-8')
+    assert "postJson('/api/receipt', { signature, wallet, currency }" in page and '?wallet' not in page
 
 
 def test_receipts_are_limited_for_each_visitor(reader, prices, rpc):

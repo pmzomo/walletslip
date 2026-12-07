@@ -163,14 +163,18 @@ tax, legal or financial advice.
   transactions and prices. Saved transactions do show which wallets took part.
 - WalletSlip never asks for a secret phrase, and never asks a wallet to sign or send a transaction.
 - The check link holds the whole statement, including the wallet address, so share it like the file.
-- A receipt's link holds only the transaction ID. The wallet and currency you chose go after the "#", which browsers
-  never send to a server. Receipts are never saved: each one is read again when its link is opened.
+- A receipt's link holds the transaction ID. The wallet and currency you chose go after the "#", which browsers do not
+  send when they open a page, and the page then asks for the receipt with them in the body of the request. Receipts are
+  never saved: each one is read again when its link is opened.
+- Like any web server, ours logs each request (the IP address, the time and the page) and keeps those logs for 14 days. A wallet address is never part of a logged address: wallets travel in
+  the body of requests, which is not logged. A receipt page's address holds its transaction ID, so that is logged.
 - A signed receipt's details (invoice number, what it was for, signatures) also go after the "#". To check them, the
   page sends them once, and they are never saved. Its QR code is drawn in the browser, so the details never reach a
   server for that either.
 - On a phone, a wallet can only sign inside its own app's browser. If none is found, WalletSlip offers links that open it
   in [Phantom](https://docs.phantom.com/phantom-deeplinks/other-methods/browse) or
-  [Solflare](https://docs.solflare.com/solflare/technical/deeplinks/other-methods/browse) before you start.
+  [Solflare](https://docs.solflare.com/solflare/technical/deeplinks/other-methods/browse) before you start. Such a link
+  gives Phantom or Solflare the page's whole address, including the part after the "#", so that it can open it.
 - The pages only load their own scripts and styles. Text from a file is never turned into HTML. Spreadsheet cells cannot
   run as formulas.
 - There are limits on file size, requests from each visitor, and large jobs running at once. If someone leaves during a
@@ -191,6 +195,9 @@ proxy's read timeout to at least 5 minutes. Check the settings in `.env.example`
 - A receipt values a transaction at CoinGecko's hourly price, so for a swap its "you got less than you gave" is rough.
   For a swap's exact cost, use [Swaplytics](https://swaply.sayaricyber.co.ke).
 - A SOL payment split between several senders may show "sender unknown".
+- Up to 200 signed receipt links can be pasted at once, one for each payment a statement can have. Each receipt is
+  checked within a minute and a whole paste within 3 minutes. A receipt that could not be checked in time says so, and
+  the statement waits until it is pasted again.
 
 ## APIs and libraries used
 
