@@ -92,6 +92,13 @@ class FakeRpc:
                                                         'blockTime': when if block_time else None})
         return signature
 
+    def pay_token(self, wallet, mint, atomic, when, sender=None):
+        """A payment in any token, by its address."""
+        sender = sender or address()
+        token = (mint, TOKEN_PROGRAM)
+        return self.add(when, tokens=[(sender, token, -atomic), (wallet, token, atomic)], payer=sender,
+                        listed_for=(wallet, sender))
+
     def pay(self, wallet, symbol, atomic, when, sender=None):
         sender = sender or address()
         if symbol == 'SOL':
@@ -119,11 +126,15 @@ class FakeGecko:
             'usd-coin': '0.9998', 'tether': '1.0001', 'paypal-usd': '0.9999', 'global-dollar': '1', 'euro-coin': '1.08',
             'solana': '150.123456789'}
         self.gaps, self.earliest = set(), 0
+        self.contracts = {}  # {mint: {'id', 'symbol', 'name'}} that CoinGecko lists
 
     def get(self, url, params, headers, timeout):
         self.calls.append((url, dict(params), dict(headers)))
         if self.replies:
             return self.replies.pop(0)
+        if '/coins/solana/contract/' in url:
+            found = self.contracts.get(url.rsplit('/', 1)[1])
+            return reply(found) if found else reply({'error': 'coin not found'}, 404)
         if url.endswith('/simple/price'):
             return reply({c: {params['vs_currencies']: float(self.base[c])} for c in params['ids'].split(',')})
         if url.endswith('/exchange_rates'):

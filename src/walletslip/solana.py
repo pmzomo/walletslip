@@ -96,7 +96,8 @@ def slim(tx: dict[str, Any]) -> dict[str, Any]:
         'meta': {'err': meta.get('err'), 'fee': meta.get('fee'), 'preBalances': meta.get('preBalances'),
                  'postBalances': meta.get('postBalances'), **{name: [
                      {'accountIndex': r['accountIndex'], 'mint': r['mint'], 'owner': r.get('owner'),
-                      'programId': r.get('programId'), 'uiTokenAmount': {'amount': r['uiTokenAmount']['amount']}}
+                      'programId': r.get('programId'), 'uiTokenAmount': {
+                          'amount': r['uiTokenAmount']['amount'], 'decimals': r['uiTokenAmount'].get('decimals')}}
                      for r in meta.get(name) or []] for name in rows}},
     }
 
@@ -235,7 +236,7 @@ class Reader:
 
     def transaction(self, signature: str) -> dict[str, Any] | None:
         """A finalized transaction (legacy, version 0 or version 1), or None if it does not exist."""
-        key = f'tx:1:{signature}'
+        key = f'tx:2:{signature}'  # version 2 keeps each token's decimal places, for receipts
         cached = self.store.get(key)
         if cached is not None:
             return cached

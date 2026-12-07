@@ -122,6 +122,18 @@ td small { display: block; color: var(--soft); font-size: 13px; overflow-wrap: a
 .pass .mark { background: var(--good); }
 .fail .mark { background: var(--bad); }
 .plain li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.slip .paper-top h2 { font-size: 30px; }
+.worth { margin: 4px 0 0; font-size: 18px; }
+.worth strong { font-size: 24px; font-variant-numeric: tabular-nums; }
+.badge { flex: none; margin: 0; padding: 6px 12px; border-radius: 999px; font-weight: 700; font-size: 14px; }
+.badge.good { background: var(--good-bg); color: #0f4a2d; }
+.badge.bad { background: var(--bad-bg); color: #7c1e1e; }
+.moved td small { display: block; }
+.plain-list { margin: 6px 0 0; padding-left: 20px; }
+.plain-list li { margin: 6px 0; overflow-wrap: anywhere; }
+.callout-line { margin: 16px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--warn-bg); color: #573a00; font-size: 15px; }
+.receipt-link { font-size: 13px; white-space: nowrap; }
+.check-link { overflow-wrap: anywhere; }
 .prose h2:not(:first-child) { margin-top: 32px; }
 .prose li { margin: 7px 0; }
 footer { padding: 20px 0 42px; color: var(--soft); font-size: 14px; }
@@ -148,6 +160,8 @@ footer p { margin: 6px 0; }
   .lines td:nth-child(4)::before { content: "Price "; color: var(--soft); }
   .lines td:nth-child(5) { grid-column: 2; font-weight: 700; }
   .lines td:nth-child(4) { text-align: left; white-space: normal; }
+  .slip .paper-top h2 { font-size: 24px; }
+  .badge { align-self: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 @media print {

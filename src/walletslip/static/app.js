@@ -1,5 +1,5 @@
-import { $, bankSource, cents, explorer, fromCents, group, h, money, post, renderStatement, senders, shortPrice, showAlert,
-  when, workingPrice } from './common.js';
+import { $, bankSource, cents, explorer, fromCents, group, h, money, post, receiptLink, renderStatement, senders,
+  shortPrice, showAlert, when, workingPrice } from './common.js';
 import { checkLink } from './link.js';
 import { connectWallet, hasWallet, signMessage, walletAppLinks } from './wallet.js';
 
@@ -143,7 +143,7 @@ function row(payment) {
         h('strong', { class: priced ? 'num' : 'num muted' }, priced ? money(payment.value, scan.currency)
           : 'Not priced')),
       h('p', { class: 'hint' }, explorer('tx', payment.signature, when(payment.received_at)), ' · from ',
-        senders(payment.senders)),
+        senders(payment.senders), ' · ', receiptLink(payment.signature, scan.wallet, scan.currency)),
       priced ? h('p', { class: 'hint' }, `1 ${payment.asset} = ${group(shortPrice(payment.price))} `
         + `${scan.currency.toUpperCase()} at ${payment.price_at.slice(11, 16)} UTC, `
         + (gap ? `${gap} ${gap === 1 ? 'minute' : 'minutes'} from the payment` : 'when the payment arrived'))

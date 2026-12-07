@@ -5,8 +5,10 @@ prices many payments, and use the recorded price nearest to the payment. We neve
 a stablecoin is worth exactly 1. If there is no price close enough, the payment is reported as not priced.
 """
 import json
+import re
 import threading
 import time
+import unicodedata
 from bisect import bisect_left
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -43,6 +45,14 @@ class PriceServiceBusy(PriceUnavailable):
 def _rows(body: Any) -> list[tuple[str, dict[str, Any]]]:
     """The entries of a JSON object that are objects themselves. Anything unexpected is left out."""
     return [(key, row) for key, row in body.items() if isinstance(row, dict)] if isinstance(body, dict) else []
+
+
+def _clean(value: Any, limit: int) -> str:
+    """Text that anyone can influence by naming a token: one line of ordinary visible characters."""
+    if not isinstance(value, str):
+        return ''
+    text = ' '.join(unicodedata.normalize('NFC', value).split())
+    return ''.join(c for c in text if c.isprintable() and c not in '<>"\'`')[:limit]
 
 
 def usable(number: Any) -> bool:
@@ -144,6 +154,31 @@ class CoinGecko:
         if gap > MAX_GAP:
             raise PriceUnavailable(f'CoinGecko has no price within {MAX_GAP // 60} minutes of this payment.')
         return PricePoint(Decimal(price), at, gap)
+
+    # ------------------------------------------------------------------------------------- any token
+    def coin_for(self, mint: str) -> dict[str, str] | None:
+        """CoinGecko's coin for a Solana token address: {'id', 'symbol', 'name'}, or None if it lists none.
+
+        The name only ever comes from CoinGecko, matched by the token's exact address, so a fake token cannot borrow a
+        real one's name. The id is checked strictly, because it goes into later requests."""
+        key = f'contract:1:{mint}'
+        with self._lock:
+            cached = self.store.get(key)
+            if cached is None:
+                try:
+                    body = self._get(f'/coins/solana/contract/{mint}', {})
+                except PriceServiceBusy:
+                    raise
+                except PriceUnavailable:  # CoinGecko does not list this token
+                    body = None
+                found = {}
+                if isinstance(body, dict) and isinstance(body.get('id'), str) \
+                        and re.fullmatch(r'[a-z0-9][a-z0-9-]{0,99}', body['id']):
+                    found = {'id': body['id'], 'symbol': _clean(body.get('symbol'), 16).upper(),
+                             'name': _clean(body.get('name'), 60)}
+                self.store.put(key, found, 7 * DAY if found else DAY)
+                cached = found
+        return cached or None
 
     # ------------------------------------------------------------------------------------- today
     def current(self, coin_ids: list[str], currency: str) -> dict[str, Decimal]:

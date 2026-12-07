@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
 
-from . import __version__, statement
+from . import __version__, receipt, statement
 from .assets import ASSETS, BY_SYMBOL, CURRENCIES, DUST, TODAY_ONLY
 from .fx import CentralBank, Valuer
 from .prices import MAX_GAP, CoinGecko, PriceServiceBusy, PriceUnavailable
@@ -166,7 +166,7 @@ class Guard:
                     headers['Cache-Control'] = 'no-cache'  # pages and scripts must always match
             await send(message)
 
-        if scope['method'] == 'POST':
+        if scope['method'] == 'POST' or scope['path'].startswith('/api/receipt/'):
             who = scope['client'][0] if scope.get('client') else 'unknown'
             if self.trust_proxy:
                 who = Headers(scope=scope).get('x-real-ip', who)
@@ -245,6 +245,7 @@ def create_app(settings: Settings | None = None, reader: Reader | None = None,
 
     @app.exception_handler(SolanaError)
     @app.exception_handler(statement.StatementError)
+    @app.exception_handler(receipt.ReceiptError)
     @app.exception_handler(PriceUnavailable)
     async def friendly(_request: Request, exc: Exception):
         return JSONResponse({'error': str(exc)}, 503 if isinstance(exc, PriceServiceBusy) else 422)
@@ -344,6 +345,17 @@ def create_app(settings: Settings | None = None, reader: Reader | None = None,
         finally:
             slots.release()
 
+    @app.get('/api/receipt/{signature}')
+    def make_receipt(signature: str, wallet: Short = '', currency: Short = 'usd'):
+        if len(signature) > 100:
+            raise receipt.ReceiptError('That is not a Solana transaction ID or link.')
+        if not slots.acquire(blocking=False):
+            return busy()
+        try:
+            return receipt.build(reader, prices, signature, wallet=wallet.strip(), currency=currency)
+        finally:
+            slots.release()
+
     @app.post('/api/verify')
     def check(document: dict[str, Any]):
         if not slots.acquire(blocking=False):
@@ -360,6 +372,8 @@ def create_app(settings: Settings | None = None, reader: Reader | None = None,
     app.get('/', include_in_schema=False)(page('index.html'))
     app.get('/verify', include_in_schema=False)(page('verify.html'))
     app.get('/how', include_in_schema=False)(page('how.html'))
+    app.get('/receipt', include_in_schema=False)(page('receipt.html'))
+    app.get('/receipt/{signature}', include_in_schema=False)(lambda signature: page('receipt.html')())
     app.mount('/static', StaticFiles(directory=STATIC), name='static')
     return app
 

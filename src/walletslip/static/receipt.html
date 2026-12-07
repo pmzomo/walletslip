@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Receipt for a Solana payment | WalletSlip</title>
+  <meta name="description" content="A simple, shareable receipt for any Solana transaction: what moved, its value then and now, the fee, and a link to check it.">
+  <meta property="og:title" content="A receipt for a Solana payment">
+  <meta property="og:description" content="What moved, what it was worth then and now, and the fee. Rebuilt from Solana each time it is opened, with prices by CoinGecko.">
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/receipt.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><img src="/static/icon.svg" alt="" width="34" height="34">WalletSlip</a>
+  <nav aria-label="Main"><a href="/">Statement</a><a href="/receipt" aria-current="page">Receipt</a><a href="/verify">Check</a><a href="/how">How it works</a></nav>
+</div></header>
+<main id="main" class="wrap">
+  <section class="hero" id="intro">
+    <p class="kicker">For any Solana payment</p>
+    <h1>Get a <em>receipt</em>.</h1>
+    <p class="lead">Paste a transaction link or ID. We read it from Solana and value it at <strong>the moment it happened</strong> and today. Share the link: it is rebuilt from Solana every time it is opened, so it cannot be edited.</p>
+  </section>
+  <div id="alert" class="alert" role="alert" hidden></div>
+  <noscript><div class="alert">WalletSlip needs JavaScript to run. Please turn it on.</div></noscript>
+
+  <form id="ask" class="card" novalidate>
+    <div class="field">
+      <label for="tx">Transaction link or ID</label>
+      <input id="tx" name="tx" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="400" placeholder="Paste from your wallet app, Solscan or Solana Explorer" aria-describedby="tx-hint" required>
+      <p class="hint" id="tx-hint">In Phantom: open Activity, tap the payment, choose "View on Solscan" and copy the link.</p>
+    </div>
+    <div class="grid">
+      <div class="field"><label for="currency">Show values in</label><select id="currency"></select></div>
+      <div class="field"><label for="wallet">Your wallet address (optional)</label><input id="wallet" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" placeholder="To see it from your side" aria-describedby="wallet-hint"><p class="hint" id="wallet-hint">Without it, we show it from the side of the wallet that paid the fee.</p></div>
+    </div>
+    <button class="button big" type="submit">Make the receipt</button>
+  </form>
+
+  <section id="working" class="card center" aria-live="polite" hidden>
+    <h2>Reading Solana and CoinGecko…</h2>
+    <progress aria-label="Working"></progress>
+  </section>
+
+  <section id="done" hidden>
+    <article id="receipt" class="card paper slip" tabindex="-1"></article>
+    <div class="card screen-only">
+      <div class="buttons"><button type="button" class="button" id="share">Share the link</button><button type="button" class="button quiet" id="copy">Copy the link</button><button type="button" class="button quiet" id="print">Print or save as PDF</button><a class="button quiet" href="/receipt">Make another</a></div>
+      <p class="hint" id="copied" role="status"></p>
+      <p class="hint">Anyone who opens the link sees this receipt read again from Solana, with CoinGecko's prices. The link holds the transaction ID. Your wallet address and currency go after the "#", which browsers never send to a server.</p>
+    </div>
+  </section>
+</main>
+<footer class="wrap"><p>Price data by <a href="https://www.coingecko.com?utm_source=walletslip&amp;utm_medium=referral" rel="noopener">CoinGecko</a>. Transactions are read from Solana with <a href="https://github.com/pmzomo/chainkit" rel="noopener">chainkit</a>, our own open source library.</p><p>WalletSlip is not a bank, an employer or a tax adviser. It is not connected to or endorsed by CoinGecko.</p></footer>
+</body>
+</html>

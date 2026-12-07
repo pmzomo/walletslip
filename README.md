@@ -17,6 +17,10 @@ WalletSlip:
 4. **Creates** a statement that your wallet can sign for free. Signing is not a transaction and cannot move money.
 5. **Checks** a statement again from the start. Anyone can do this without an account, with one click on the link in
    the PDF, or with the file.
+6. **Makes a receipt** for any single Solana transaction: what moved, what it was worth when it happened and today, the
+   network fee, and links to the transaction on Solana Explorer and Solscan. Paste a transaction link from your wallet
+   app and share the receipt's link. It is read again from Solana and CoinGecko every time it is opened, so it cannot
+   be edited.
 
 <!-- Before publishing: add 2 to 4 screenshots of a real wallet that its owner has agreed to show. -->
 
@@ -50,7 +54,8 @@ Every value in a statement comes from CoinGecko. Without it, WalletSlip could on
 | What we need | Endpoint | How we use it |
 |---|---|---|
 | The price when a payment arrived | `/coins/{id}/market_chart/range` | We ask for 30 days at a time (plus 2 hours at each end), because ranges of 2 to 90 days usually have **hourly** prices. Then we use the recorded price closest to the payment. One answer can price many payments, so we save it. |
-| Today's price | `/simple/price` | Only to compare the value then with the value now. It is never part of a statement. |
+| Today's price | `/simple/price` | To compare the value then with the value now: on a statement as a reference, and on a receipt as "worth today" and how much the price changed. It is never part of a statement. |
+| Any token on a receipt | `/coins/solana/contract/{address}` | Finds CoinGecko's coin for a token's exact address, so a receipt can name and price any token CoinGecko lists. A token it does not list is shown by its address, never by the name it gives itself. |
 | Today's rate for currencies such as the Ugandan shilling | `/exchange_rates` | Only as a reference, and always labelled as today's rate. We do not have past rates for these, so they are never used to value a payment. |
 
 - **Prices are never guessed.** We do not average prices or fill gaps. Each price is shown with its time.
@@ -96,6 +101,10 @@ It was published separately before this project. WalletSlip's own code adds SOL,
 - **It never hides a transaction it could not read.** If Solana lists one that we cannot read, the whole scan stops.
 - **Your wallet signs a message, not a transaction.** The message includes the statement's SHA-256 fingerprint, so any
   change to the statement breaks the signature.
+- **Receipts read one transaction by its ID**, finalized and from mainnet only. What moved comes from each owner's
+  balance changes: tokens over all of their token accounts, and SOL including wrapped SOL. The network fee is shown on
+  its own, with who paid it. The SOL that keeps a new token account open is a deposit: when one wallet pays it for
+  another, the receipt says so, and never counts it as a payment.
 
 ## How checking works
 
@@ -138,6 +147,8 @@ tax, legal or financial advice.
   transactions and prices. Saved transactions do show which wallets took part.
 - WalletSlip never asks for a secret phrase, and never asks a wallet to sign or send a transaction.
 - The check link holds the whole statement, including the wallet address, so share it like the file.
+- A receipt's link holds only the transaction ID. The wallet and currency you chose go after the "#", which browsers
+  never send to a server. Receipts are never saved: each one is read again when its link is opened.
 - On a phone, a wallet can only sign inside its own app's browser. If none is found, WalletSlip offers links that open it
   in [Phantom](https://docs.phantom.com/phantom-deeplinks/other-methods/browse) or
   [Solflare](https://docs.solflare.com/solflare/technical/deeplinks/other-methods/browse) before you start.
@@ -156,7 +167,10 @@ proxy's read timeout to at least 5 minutes. Check the settings in `.env.example`
 - Prices are usually hourly, so they can differ from the exact price when a payment arrived. The time is always shown.
 - It may not find payments to an extra token account (not the usual one) that has since been closed. They are only found
   if the wallet itself was part of the transaction.
-- It does not support other tokens, staking rewards paid to a stake account, or compressed tokens.
+- Statements do not support other tokens, staking rewards paid to a stake account, or compressed tokens. Receipts show
+  any token, but only price the ones CoinGecko lists.
+- A receipt values a transaction at CoinGecko's hourly price, so for a swap its "you got less than you gave" is rough.
+  For a swap's exact cost, use [Swaplytics](https://swaply.sayaricyber.co.ke).
 - A SOL payment split between several senders may show "sender unknown".
 
 ## Tests
@@ -177,6 +191,7 @@ Without an API key, they can take several minutes.
 | `src/walletslip/prices.py` | Finds CoinGecko prices |
 | `src/walletslip/fx.py` | Finds Central Bank of Kenya rates and works out KES prices |
 | `src/walletslip/statement.py` | Makes and checks statements |
+| `src/walletslip/receipt.py` | Makes a receipt for one transaction |
 | `src/walletslip/web.py` | Runs the website and API |
 | `src/walletslip/static/` | Contains the pages. There is no build step |
 | `src/walletslip/static/link.js` | Packs a signed statement into a check link, and safely unpacks one |

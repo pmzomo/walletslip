@@ -50,6 +50,13 @@ export function explorer(kind, id, label) {
     rel: 'noopener noreferrer', title: id }, label);
 }
 
+// A live receipt for one payment. The wallet and currency go after the "#", which browsers never send to a server.
+export function receiptLink(signature, wallet, currency) {
+  const extra = new URLSearchParams({ ...(currency && currency !== 'usd' ? { in: currency } : {}), for: wallet });
+  return h('a', { href: `/receipt/${encodeURIComponent(signature)}#${extra}`, class: 'receipt-link', target: '_blank',
+    rel: 'noopener' }, 'Receipt');
+}
+
 export function senders(list) {
   if (!list.length) return ['sender unknown'];
   return list.slice(0, 3).flatMap((a, i) => [i ? ', ' : '', explorer('address', a, short(a))])
@@ -108,8 +115,8 @@ export function renderStatement(target, payload, { signed, fingerprint, link }) 
       h('thead', {}, h('tr', {}, ['Received', 'From', 'Amount', `Price (${currency.toUpperCase()})`, 'Value']
         .map((text, i) => h('th', { class: i > 1 && 'num', scope: 'col' }, text)))),
       h('tbody', {}, payload.payments.map((row) => h('tr', {},
-        h('td', {}, explorer('tx', row.signature, when(row.received_at)),
-          row.label && h('small', {}, `Label: ${row.label}`)),
+        h('td', {}, explorer('tx', row.signature, when(row.received_at)), ' · ',
+          receiptLink(row.signature, payload.wallet, currency), row.label && h('small', {}, `Label: ${row.label}`)),
         h('td', {}, senders(row.senders)),
         h('td', { class: 'num' }, `${group(row.amount)} ${row.asset}`),
         h('td', { class: 'num' }, group(shortPrice(row.price)), h('small', {}, `at ${row.price_at.slice(11, 16)} UTC`),

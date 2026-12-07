@@ -146,3 +146,6 @@ class Valuer:
 
     def usd_rate_today(self, code: str) -> Decimal:
         return self.gecko.usd_rate_today(code)
+
+    def coin_for(self, mint: str) -> dict[str, str] | None:
+        return self.gecko.coin_for(mint)
