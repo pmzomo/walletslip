@@ -12,6 +12,7 @@ const attached = new Map();  // payment id -> a signed receipt for it: { from, i
 const fromReceipts = new Set();  // payments selected only because a signed receipt was pasted for them
 let reading = 0;       // which paste of receipt links is being checked; an older check's answer is dropped
 let checking = null;   // the check of the pasted receipts, while it runs
+let unfinished = false;  // the last check of the pasted receipts stopped before every receipt was checked
 const linkFor = new Map();  // payment id -> the link its attached receipt came from
 const drafts = new Map();   // payment id -> { invoice, purpose } typed into its receipt form so far
 let signing = null;         // the payment whose receipt form is open
@@ -41,6 +42,7 @@ function restart() {
   drafts.clear();
   signing = null;
   reading += 1;
+  unfinished = false;
   $('#receipts').value = '';
   $('#receipts-found').replaceChildren();
   scan = made = null;
@@ -124,6 +126,7 @@ async function find(event) {
     drafts.clear();
     signing = null;
     reading += 1;
+    unfinished = false;
     scan.payments.filter((p) => p.suggested).forEach((p) => picked.set(p.id, ''));
     renderReview();
     go(2);
@@ -280,7 +283,17 @@ async function checkReceipts(turn) {
 
 function readReceipts() {
   reading += 1;
-  checking = checkReceipts(reading);
+  const turn = reading;
+  unfinished = false;
+  checking = checkReceipts(turn).catch(() => {
+    if (turn !== reading) return;
+    // Never leave a receipt waiting: each one not checked yet says so, and the statement waits until it is.
+    unfinished = true;
+    document.querySelectorAll('#receipts-found li.wait').forEach((line) => {
+      line.className = 'fail';
+      line.textContent = 'We could not finish checking this receipt. Paste it again.';
+    });
+  });
   return checking;
 }
 
@@ -401,12 +414,20 @@ async function payerSignsHere(event, payment) {
 
 function renderReview() {
   const typing = document.activeElement?.id ? document.activeElement : null;
-  const where = typing && 'selectionStart' in typing ? [typing.selectionStart, typing.selectionEnd] : null;
+  // Only fields that hold text have a cursor. A checkbox has selectionStart too, but it is null, and asking a
+  // checkbox to select text throws.
+  const where = typeof typing?.selectionStart === 'number' ? [typing.selectionStart, typing.selectionEnd] : null;
   drawReview();
   const again = typing && document.getElementById(typing.id);
   if (again && again !== typing) {
     again.focus();
-    if (where) again.setSelectionRange(...where);
+    if (where && typeof again.selectionStart === 'number') {
+      try {
+        again.setSelectionRange(...where);
+      } catch {
+        // this field cannot hold a cursor after all: keeping the focus is enough
+      }
+    }
   }
 }
 
@@ -448,6 +469,10 @@ async function create(event) {
   for (let current = null; current !== checking;) {  // wait for the pasted receipts to be checked
     current = checking;
     await current;
+  }
+  if (unfinished) {
+    return showAlert('Some signed receipts could not be checked. Paste them again, or remove them, then create your '
+      + 'statement.');
   }
   if (!picked.size) return showAlert('Choose at least one payment.');
   if (picked.size > options.max_payments) {
