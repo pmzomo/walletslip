@@ -192,6 +192,16 @@ proxy's read timeout to at least 5 minutes. Check the settings in `.env.example`
   For a swap's exact cost, use [Swaplytics](https://swaply.sayaricyber.co.ke).
 - A SOL payment split between several senders may show "sender unknown".
 
+## APIs and libraries used
+
+- [CoinGecko API](https://www.coingecko.com/en/api): prices for every payment, then and today.
+- [Frankfurter](https://frankfurter.dev): the Central Bank of Kenya's exchange rates, for KES.
+- [chainkit](https://github.com/pmzomo/chainkit) (`solana-chainkit` on PyPI): our own open source Solana library,
+  developed and published separately before the hackathon (0.1.0 on 25 November 2026). Used here for
+  reading payments from Solana.
+- [solders](https://github.com/kevinheavey/solders), [FastAPI](https://fastapi.tiangolo.com),
+  [Requests](https://requests.readthedocs.io) and [Uvicorn](https://www.uvicorn.org).
+
 ## Tests
 
 ```bash
