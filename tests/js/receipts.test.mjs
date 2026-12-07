@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
 import { post, postJson, signedLink } from '../../src/walletslip/static/common.js';
-import { checkLines, cursorOf, matchReceipt, restoreCursor, verdict } from '../../src/walletslip/static/receipts.js';
+import { RECEIPT_WAIT, checkLines, cursorOf, matchReceipt, restoreCursor, verdict }
+  from '../../src/walletslip/static/receipts.js';
 
 const ORIGIN = 'https://walletslip.example';
 const RECEIVER = 'GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB';
@@ -115,6 +116,66 @@ test('a refusal for a link that is too big is about the link, not a failure to c
   assert.deepEqual(verdict({ error: 'That file is too big.', status: 413 }), { wrong: 'That file is too big.',
     unchecked: false });
   assert.deepEqual(verdict({ overall: 'one' }), { wrong: '', unchecked: false });
+});
+
+// ------------------------------------------------------------------------------------- a whole paste
+const timeout = async () => { throw new Error('WalletSlip took too long to answer. Please try again.'); };
+
+test('after one receipt cannot be checked, the rest are not tried, and all of them wait for a new paste', async () => {
+  let calls = 0;
+  const done = await checkLines([link(), link({ purpose: 'Logo design, part 2' }), 'not a link'], SCAN,
+    async () => { calls += 1; return timeout(); }, () => true);
+  assert.equal(calls, 1);
+  assert.deepEqual(done.results, [
+    ['fail', 'Not checked: WalletSlip took too long to answer. Please try again.'],
+    ['fail', 'Not checked: an earlier receipt could not be checked, so we stopped. Paste the links again.'],
+    ['fail', 'This is not a link.']]);
+  assert.equal(done.unchecked, true);
+});
+
+test('a whole paste ends within its time limit, and each receipt gets only the time left', async () => {
+  let clock = 0;
+  const waits = [];
+  const slow = async (_found, wait) => { waits.push(wait); clock += 70_000; return { overall: 'both' }; };
+  const lines = ['a', 'b', 'c'].map((part) => link({ purpose: `Logo design ${part}` }));
+  const done = await checkLines(lines, SCAN, slow, () => true, () => {}, { budget: 120_000, now: () => clock });
+  assert.deepEqual(waits, [RECEIPT_WAIT, 50_000]);
+  assert.equal(done.results[2][0], 'fail');
+  assert.match(done.results[2][1], /took more than 2 minutes, so we stopped/);
+  assert.equal(done.unchecked, true);
+});
+
+test('a link already judged is not checked again, but one that could not be checked is', async () => {
+  const known = new Map();
+  let calls = 0;
+  const counted = (answer) => async () => { calls += 1; return answer(); };
+  await checkLines([link()], SCAN, counted(async () => ({ overall: 'both' })), () => true, () => {}, { known });
+  const again = await checkLines([link()], SCAN, counted(timeout), () => true, () => {}, { known });
+  assert.equal(calls, 1);
+  assert.equal(again.results[0][0], 'pass');
+  assert.equal(again.unchecked, false);
+  const other = link({ purpose: 'Something else' });
+  await checkLines([other], SCAN, counted(timeout), () => true, () => {}, { known });
+  await checkLines([other], SCAN, counted(async () => ({ overall: 'one' })), () => true, () => {}, { known });
+  assert.equal(calls, 3);  // "not checked" is never kept, so the second paste asked again
+});
+
+test('more receipts than the server checks in a minute get through when pasted again', async () => {
+  const known = new Map();
+  const lines = Array.from({ length: 40 }, (_, n) => link({ purpose: `Invoice ${n}` }));
+  let minute = 0;
+  const server = async () => {
+    minute += 1;
+    if (minute > 30) throw Object.assign(new Error('Too many requests. Please wait a minute.'), { status: 429 });
+    return { overall: 'both' };
+  };
+  const first = await checkLines(lines, SCAN, server, () => true, () => {}, { known });
+  assert.equal(first.unchecked, true);
+  assert.equal(minute, 31);
+  minute = 0;  // a minute later
+  const second = await checkLines(lines, SCAN, server, () => true, () => {}, { known });
+  assert.equal(second.unchecked, false);
+  assert.equal(minute, 10);
 });
 
 // ------------------------------------------------------------------------------------- the requests

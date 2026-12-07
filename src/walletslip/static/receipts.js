@@ -3,7 +3,8 @@
 // tested on its own.
 import { group, signedBy, signedFrom, when } from './common.js';
 
-export const RECEIPT_WAIT = 60_000;  // milliseconds to wait for WalletSlip to check one receipt
+export const RECEIPT_WAIT = 60_000;   // milliseconds to wait for WalletSlip to check one receipt
+export const BATCH_WAIT = 180_000;    // and for all the receipts pasted at once
 
 export function receiptWords(receipt) {
   return `Signed receipt: ${receipt.invoice ? `invoice ${receipt.invoice}, ` : ''}for "${receipt.purpose}", signed `
@@ -58,27 +59,49 @@ export function verdict(answer) {
 // throws an Error with the reason (and the HTTP status, if WalletSlip answered). `isCurrent()` says whether these are
 // still the links pasted: if they changed while one was being checked, this gives null. `show(results)` draws the
 // lines as they are checked. A later link for the same payment replaces an earlier one.
-export async function checkLines(lines, scan, check, isCurrent, show = () => {}) {
+//
+// However many links are pasted, this ends within `budget` milliseconds: `check(found, wait)` is told how long it may
+// take, at most RECEIPT_WAIT and never more than is left. At the first receipt that cannot be checked (too slow, or
+// WalletSlip or Solana busy) the rest are not tried: they would most likely fail the same way, one minute each. They
+// all say "Not checked", so the statement waits until they are pasted again. `known` keeps WalletSlip's answers that
+// judged a link, by link: a link pasted again is not checked again, so each paste gets further, even past the
+// server's limit of requests a minute.
+export async function checkLines(lines, scan, check, isCurrent, show = () => {},
+  { budget = BATCH_WAIT, now = () => Date.now(), known = new Map() } = {}) {
   const results = lines.map(() => ['wait', 'Checking this receipt…']);
   const attached = new Map();  // payment id -> { from, invoice, purpose, signatures }
   const linkFor = new Map();   // payment id -> the link its receipt came from
   const lineOf = new Map();    // payment id -> the line its receipt came from
+  const started = now();
   let unchecked = false;
+  let stopped = '';            // why the rest of the links are not checked
   show(results);
   for (const [i, line] of lines.entries()) {
     const { problem, payment, found } = matchReceipt(line, scan);
+    const left = budget - (now() - started);
     if (problem) {
       results[i] = ['fail', problem];
+    } else if (!known.has(line.trim()) && (stopped || left <= 0)) {
+      stopped ||= `checking the receipts took more than ${Math.round(budget / 60_000)} minutes, so we stopped.`;
+      results[i] = ['fail', `Not checked: ${stopped} Paste the links again.`];
+      unchecked = true;
     } else {
-      let answer;
-      try {
-        answer = await check(found);
-      } catch (error) {
-        answer = { error: error.message, status: error.status };
+      let answer = known.get(line.trim());
+      if (!answer) {
+        try {
+          answer = await check(found, Math.min(RECEIPT_WAIT, left));
+        } catch (error) {
+          answer = { error: error.message, status: error.status };
+        }
+        if (!isCurrent()) return null;
       }
-      if (!isCurrent()) return null;
       const judged = verdict(answer);
-      unchecked ||= judged.unchecked;
+      if (judged.unchecked) {
+        unchecked = true;
+        stopped ||= 'an earlier receipt could not be checked, so we stopped.';
+      } else {
+        known.set(line.trim(), answer);
+      }
       if (judged.wrong) {
         results[i] = ['fail', judged.wrong];
       } else {

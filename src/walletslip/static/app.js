@@ -14,6 +14,7 @@ const fromReceipts = new Set();  // payments selected only because a signed rece
 let reading = 0;       // which paste of receipt links is being checked; an older check's answer is dropped
 let checking = null;   // the check of the pasted receipts, while it runs
 let unfinished = false;  // the last check of the pasted receipts stopped before every receipt was checked
+const judged = new Map();  // link -> WalletSlip's answer, for links it judged: pasted again, they are not checked again
 const linkFor = new Map();  // payment id -> the link its attached receipt came from
 const drafts = new Map();   // payment id -> { invoice, purpose } typed into its receipt form so far
 let signing = null;         // the payment whose receipt form is open
@@ -44,6 +45,7 @@ function restart() {
   signing = null;
   reading += 1;
   unfinished = false;
+  judged.clear();
   $('#receipts').value = '';
   $('#receipts-found').replaceChildren();
   scan = made = null;
@@ -202,8 +204,8 @@ async function checkReceipts(turn) {
     text)));
   show(lines.map(() => ['wait', 'Checking this receipt…']));  // first, so nothing from the last check is left showing
   renderReview();
-  const done = await checkLines(lines, scan, (found) => postJson('/api/receipt/check', found, RECEIPT_WAIT),
-    () => turn === reading, show);
+  const done = await checkLines(lines, scan, (found, wait) => postJson('/api/receipt/check', found, wait),
+    () => turn === reading, show, { known: judged });
   if (!done) return;  // the links changed while one was being checked
   for (const [id, receipt] of done.attached) {
     attached.set(id, receipt);
