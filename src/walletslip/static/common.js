@@ -102,20 +102,45 @@ export function senders(list) {
     .concat(list.length > 3 ? ` and ${list.length - 3} more` : '');
 }
 
-export async function post(url, body, signal) {
-  let response;
-  try {
-    response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body), signal });
-  } catch (error) {
-    if (error.name === 'AbortError') throw error;
-    throw new Error('Could not reach WalletSlip. Check your internet connection and try again.');
-  }
-  if (!response.ok) {
-    const answer = await response.json().catch(() => ({}));
-    throw new Error(answer.error || 'Something went wrong. Please try again.');
-  }
+// A request to WalletSlip. `signal` lets the caller stop it. `wait` is the most milliseconds to wait for an answer:
+// quick requests pass one, so a request that never ends cannot leave the page waiting for ever. Long work, such as a
+// scan, passes none. A refusal from WalletSlip throws an Error with its message and its HTTP status.
+export async function post(url, body, signal, wait = 0) {
+  const { response } = await send(url, body, signal, wait, false);
   return response;
+}
+
+// The same, but reads the answer too, within the same wait.
+export async function postJson(url, body, wait) {
+  const { answer } = await send(url, body, null, wait, true);
+  return answer;
+}
+
+async function send(url, body, signal, wait, read) {
+  // With no wait, the caller's own signal goes to the request, so it can still stop the answer being read after this
+  // returns, as a scan's Stop button does. With a wait, a timer can stop it too.
+  const stop = wait ? new AbortController() : null;
+  const timer = stop ? setTimeout(() => stop.abort(), wait) : null;
+  const abort = () => stop.abort();
+  if (stop) signal?.addEventListener('abort', abort);
+  try {
+    const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body), signal: stop ? stop.signal : signal });
+    if (!response.ok) {
+      const answer = await response.json().catch(() => ({}));
+      throw Object.assign(new Error(answer.error || 'Something went wrong. Please try again.'),
+        { status: response.status });
+    }
+    return { response, answer: read ? await response.json() : null };
+  } catch (error) {
+    if (error.status) throw error;
+    if (signal?.aborted) throw error;  // the caller stopped it
+    if (stop?.signal.aborted) throw new Error('WalletSlip took too long to answer. Please try again.');
+    throw new Error('Could not reach WalletSlip. Check your internet connection and try again.');
+  } finally {
+    clearTimeout(timer);
+    if (stop) signal?.removeEventListener('abort', abort);
+  }
 }
 
 export const bankSource = () => ['. Exchange rates by the Central Bank of Kenya, from ',

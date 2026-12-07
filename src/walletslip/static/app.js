@@ -1,6 +1,7 @@
-import { $, bankSource, cents, explorer, fromCents, group, h, money, post, receiptLink, renderStatement, senders, short,
-  shortPrice, showAlert, signedBy, signedFrom, signedLink, when, workingPrice } from './common.js';
+import { $, bankSource, cents, explorer, fromCents, group, h, money, post, postJson, receiptLink, renderStatement, senders,
+  short, shortPrice, showAlert, signedBy, signedLink, when, workingPrice } from './common.js';
 import { checkLink } from './link.js';
+import { RECEIPT_WAIT, checkLines, cursorOf, receiptWords, restoreCursor } from './receipts.js';
 import { connectWallet, hasWallet, signAs, signMessage, walletAppLinks } from './wallet.js';
 
 let options = null;
@@ -188,96 +189,31 @@ function row(payment) {
 }
 
 // ------------------------------------------------------------------------------------- signed receipts
-function receiptWords(receipt) {
-  return `Signed receipt: ${receipt.invoice ? `invoice ${receipt.invoice}, ` : ''}for "${receipt.purpose}", signed `
-    + `by ${signedBy(receipt.signatures)}.`;
-}
-
-// A signed receipt's link, matched to a payment in this list. Returns { problem } or { payment, found }.
-function matchReceipt(line) {
-  let url;
-  try {
-    url = new URL(line.trim());
-  } catch {
-    return { problem: 'This is not a link.' };
-  }
-  const tx = decodeURIComponent(url.pathname).match(/^\/receipt\/([1-9A-HJ-NP-Za-km-z]{80,90})$/)?.[1];
-  const found = tx && signedFrom(new URLSearchParams(url.hash.slice(1)), tx);
-  if (!found) {
-    return { problem: 'This link is not a signed receipt. Open the payment\'s receipt, add what it was for and sign it.' };
-  }
-  const { claim } = found;
-  if (claim.to !== scan.wallet) return { problem: 'This receipt is for a payment to another wallet.' };
-  const payment = scan.payments.find((p) => p.signature === tx && p.asset === claim.asset);
-  if (!payment) return { problem: 'This receipt is not for one of the payments listed here.' };
-  if (payment.amount !== claim.amount) return { problem: 'The amount in this receipt does not match the payment.' };
-  if (payment.senders.length !== 1 || payment.senders[0] !== claim.from) {
-    return { problem: 'The payer in this receipt is not the wallet that sent this payment.' };
-  }
-  if (payment.value === null) {
-    return { problem: 'This payment has no price, so it cannot go in a statement. The receipt itself is still valid '
-      + 'on its own.' };
-  }
-  return { payment, found };
-}
-
-// What WalletSlip's check of one receipt means here. Only a receipt whose every signature matches is attached.
-function verdict(answer) {
-  if (answer.error) return answer.error;
-  if (answer.overall === 'both' || answer.overall === 'one') return '';
-  if (answer.overall === 'incomplete') return 'We could not read Solana to check this receipt. Paste it again in a minute.';
-  const failed = (answer.checks || []).find((c) => c.status === 'fail');
-  return failed ? `${failed.name}: ${failed.detail}` : 'This receipt did not pass its check.';
-}
-
 // Each paste is checked from scratch: receipts that are no longer pasted stop being attached, and payments that were
-// selected only because of them are unselected again.
+// selected only because of them are unselected again. A receipt that WalletSlip or Solana could not check in time is
+// not left out quietly: it says so, and the statement waits until it is pasted again (see receipts.js).
 async function checkReceipts(turn) {
   for (const id of fromReceipts) picked.delete(id);
   fromReceipts.clear();
   attached.clear();
   linkFor.clear();
-  const lineOf = new Map();  // payment id -> the line its receipt came from
   const lines = $('#receipts').value.split(/\s+/).filter(Boolean).slice(0, 200);
-  const results = lines.map(() => ['wait', 'Checking this receipt…']);
-  const show = () => $('#receipts-found').replaceChildren(...results.map(([kind, text]) => h('li', { class: kind },
+  const show = (results) => $('#receipts-found').replaceChildren(...results.map(([kind, text]) => h('li', { class: kind },
     text)));
-  show();
+  show(lines.map(() => ['wait', 'Checking this receipt…']));  // first, so nothing from the last check is left showing
   renderReview();
-  for (const [i, line] of lines.entries()) {
-    const { problem, payment, found } = matchReceipt(line);
-    if (problem) {
-      results[i] = ['fail', problem];
-    } else {
-      let answer;
-      try {
-        answer = await (await post('/api/receipt/check', found)).json();
-      } catch (error) {
-        answer = { error: error.message };
-      }
-      if (turn !== reading) return;  // the links changed while this one was being checked
-      const wrong = verdict(answer);
-      if (wrong) {
-        results[i] = ['fail', wrong];
-      } else {
-        const { claim, signatures } = found;
-        if (lineOf.has(payment.id)) {
-          results[lineOf.get(payment.id)] = ['note', 'Replaced by a later link for the same payment.'];
-        }
-        lineOf.set(payment.id, i);
-        linkFor.set(payment.id, line.trim());
-        attached.set(payment.id, { from: claim.from, invoice: claim.invoice, purpose: claim.purpose,
-          signatures: { to: signatures.to || '', from: signatures.from || '' } });
-        if (!picked.has(payment.id)) {
-          picked.set(payment.id, '');
-          fromReceipts.add(payment.id);
-        }
-        results[i] = ['pass', `${when(payment.received_at)}, ${group(payment.amount)} ${payment.asset}: `
-          + receiptWords(attached.get(payment.id))];
-      }
+  const done = await checkLines(lines, scan, (found) => postJson('/api/receipt/check', found, RECEIPT_WAIT),
+    () => turn === reading, show);
+  if (!done) return;  // the links changed while one was being checked
+  for (const [id, receipt] of done.attached) {
+    attached.set(id, receipt);
+    linkFor.set(id, done.linkFor.get(id));
+    if (!picked.has(id)) {
+      picked.set(id, '');
+      fromReceipts.add(id);
     }
-    show();
   }
+  unfinished = done.unchecked;
   renderReview();
 }
 
@@ -287,9 +223,10 @@ function readReceipts() {
   unfinished = false;
   checking = checkReceipts(turn).catch(() => {
     if (turn !== reading) return;
-    // Never leave a receipt waiting: each one not checked yet says so, and the statement waits until it is.
+    // Never leave a receipt waiting. Receipts are attached only once every one is checked, so none is: each line that
+    // is not a refusal says so, and the statement waits until the links are pasted again.
     unfinished = true;
-    document.querySelectorAll('#receipts-found li.wait').forEach((line) => {
+    document.querySelectorAll('#receipts-found li:not(.fail)').forEach((line) => {
       line.className = 'fail';
       line.textContent = 'We could not finish checking this receipt. Paste it again.';
     });
@@ -379,8 +316,8 @@ async function signHere(event, payment) {
   const button = form.querySelector('button[type=submit]');
   button.disabled = true;
   try {
-    const made = await (await post('/api/receipt/claim', { signature: payment.signature, to: scan.wallet,
-      asset: payment.asset, invoice, purpose })).json();
+    const made = await postJson('/api/receipt/claim', { signature: payment.signature, to: scan.wallet,
+      asset: payment.asset, invoice, purpose }, RECEIPT_WAIT);
     const { signature } = await signAs({ [made.claim.to]: 'receiver' }, made.message);
     signing = null;
     drafts.delete(payment.id);
@@ -400,7 +337,8 @@ async function payerSignsHere(event, payment) {
     amount: payment.amount, invoice: receipt.invoice, purpose: receipt.purpose };
   event.target.disabled = true;
   try {
-    const checked = await (await post('/api/receipt/check', { claim, signatures: { to: receipt.signatures.to } })).json();
+    const checked = await postJson('/api/receipt/check', { claim, signatures: { to: receipt.signatures.to } },
+      RECEIPT_WAIT);
     if (checked.overall !== 'one') throw new Error('This receipt did not pass its check, so it cannot be signed.');
     const { signature } = await signAs({ [claim.from]: 'payer' }, checked.message);
     await putLink(payment.id, signedLink({ claim, signatures: { to: receipt.signatures.to, from: signature } },
@@ -412,22 +350,15 @@ async function payerSignsHere(event, payment) {
   }
 }
 
+// Drawing the list again keeps the field being typed in, and the cursor in it (receipts.js says which fields have one).
 function renderReview() {
   const typing = document.activeElement?.id ? document.activeElement : null;
-  // Only fields that hold text have a cursor. A checkbox has selectionStart too, but it is null, and asking a
-  // checkbox to select text throws.
-  const where = typeof typing?.selectionStart === 'number' ? [typing.selectionStart, typing.selectionEnd] : null;
+  const where = cursorOf(typing);
   drawReview();
   const again = typing && document.getElementById(typing.id);
   if (again && again !== typing) {
     again.focus();
-    if (where && typeof again.selectionStart === 'number') {
-      try {
-        again.setSelectionRange(...where);
-      } catch {
-        // this field cannot hold a cursor after all: keeping the focus is enough
-      }
-    }
+    restoreCursor(again, where);
   }
 }
 

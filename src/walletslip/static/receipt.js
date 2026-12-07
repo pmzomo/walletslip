@@ -3,9 +3,10 @@
 // A receipt can also carry what the payment was for (an invoice number and a few words), signed by the receiver, the
 // payer or both. Those details and signatures live only in the link, after the "#". The page sends them to be checked,
 // and nothing is saved.
-import { $, bankSource, explorer, group, h, post, short, showAlert, signedFrom, signedLink, workingPrice }
+import { $, bankSource, explorer, group, h, postJson, short, showAlert, signedFrom, signedLink, workingPrice }
   from './common.js';
 import { qrSvg } from './qr.js';
+import { RECEIPT_WAIT } from './receipts.js';
 import { hasWallet, signAs, walletAppLinks } from './wallet.js';
 
 const SIGNATURE = /[1-9A-HJ-NP-Za-km-z]{80,90}/;
@@ -314,8 +315,8 @@ async function signDetails(event) {
   const button = event.submitter || $('#sign-form button[type=submit]');
   button.disabled = true;
   try {
-    const made = await (await post('/api/receipt/claim', { signature: receipt.signature, to: receipt.signing.to,
-      asset: receipt.signing.asset, invoice: $('#invoice').value, purpose })).json();
+    const made = await postJson('/api/receipt/claim', { signature: receipt.signature, to: receipt.signing.to,
+      asset: receipt.signing.asset, invoice: $('#invoice').value, purpose }, RECEIPT_WAIT);
     const { claim } = made;
     const { address: who, signature } = await signAs({ [claim.to]: 'receiver', [claim.from]: 'payer' }, made.message);
     const role = who === claim.to ? 'to' : 'from';
@@ -393,7 +394,7 @@ async function load(signature) {
     if (wallet) query.set('wallet', wallet);
     const [response, check] = await Promise.all([
       fetch(`/api/receipt/${encodeURIComponent(signature)}?${query}`),
-      signed ? post('/api/receipt/check', signed).then((r) => r.json()).catch((error) => ({ error })) : null]);
+      signed ? postJson('/api/receipt/check', signed, RECEIPT_WAIT).catch((error) => ({ error })) : null]);
     const answer = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(answer.error || 'Something went wrong. Please try again.');
     if (check?.error) {  // the receipt itself is fine; only its signed details could not be checked

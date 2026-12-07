@@ -1,0 +1,162 @@
+// Run with: node --test tests/js/receipts.test.mjs
+// Signed receipts pasted on the statement page, and the requests that check them. No page is needed: the checks and
+// WalletSlip's answers are stand-ins, so every case runs the same way each time.
+import assert from 'node:assert/strict';
+import { afterEach, test } from 'node:test';
+
+import { post, postJson, signedLink } from '../../src/walletslip/static/common.js';
+import { checkLines, cursorOf, matchReceipt, restoreCursor, verdict } from '../../src/walletslip/static/receipts.js';
+
+const ORIGIN = 'https://walletslip.example';
+const RECEIVER = 'GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB';
+const PAYER = '2KW2XRd9kwqet15Aha2oK3tYvd3nWbTFH1MBiRAv1BE1';
+const TX = '5qkp62sixNw64Mq9pcbXgtctxkJor58jC4DcSZGcVgsE291dcwuuZJ7ttfhA39dXL4L3712b5hhF2zP5XW8Vre4S';
+const ID = `${TX}:USDC`;
+const PAYMENT = { id: ID, signature: TX, asset: 'USDC', amount: '250.5', senders: [PAYER], value: '250.45',
+  received_at: '2026-11-11T17:00:00Z', kind: 'payment' };
+const SCAN = { wallet: RECEIVER, payments: [PAYMENT] };
+const realFetch = globalThis.fetch;
+
+function link(claim = {}, signatures = { to: '4'.repeat(87) }) {
+  return signedLink({ claim: { tx: TX, from: PAYER, to: RECEIVER, amount: '250.5', asset: 'USDC', invoice: 'INV-7',
+    purpose: 'Logo design', ...claim }, signatures }, 'usd', ORIGIN);
+}
+
+afterEach(() => { globalThis.fetch = realFetch; });
+
+// ------------------------------------------------------------------------------------- the cursor
+test('a focused checkbox has no cursor, and putting one back never throws', () => {
+  const checkbox = { selectionStart: null, selectionEnd: null,
+    setSelectionRange() { throw new Error("The input element's type ('checkbox') does not support selection."); } };
+  assert.equal(cursorOf(checkbox), null);
+  assert.doesNotThrow(() => restoreCursor(checkbox, [1, 1]));
+  assert.equal(cursorOf(null), null);
+  assert.doesNotThrow(() => restoreCursor(null, [1, 1]));
+});
+
+test('a text field keeps its cursor when it is drawn again', () => {
+  const typing = { selectionStart: 3, selectionEnd: 5 };
+  const again = { selectionStart: 0, setSelectionRange(start, end) { this.set = [start, end]; } };
+  restoreCursor(again, cursorOf(typing));
+  assert.deepEqual(again.set, [3, 5]);
+  const refuses = { selectionStart: 0, setSelectionRange() { throw new Error('no'); } };
+  assert.doesNotThrow(() => restoreCursor(refuses, [3, 5]));
+});
+
+// ------------------------------------------------------------------------------------- checking pasted links
+test('a receipt that passes is attached, and a later link for the same payment replaces the earlier one', async () => {
+  const shown = [];
+  const done = await checkLines([link(), link({ purpose: 'Logo design, final' })], SCAN, async () => ({ overall: 'both' }),
+    () => true, (results) => shown.push(results.map(([kind]) => kind).join()));
+  assert.equal(shown[0], 'wait,wait');
+  assert.deepEqual(done.results.map(([kind]) => kind), ['note', 'pass']);
+  assert.equal(done.attached.size, 1);
+  assert.equal(done.attached.get(ID).purpose, 'Logo design, final');
+  assert.equal(done.linkFor.get(ID), link({ purpose: 'Logo design, final' }));
+  assert.equal(done.unchecked, false);
+});
+
+test('a receipt WalletSlip refuses is not attached, and the statement does not wait for it', async () => {
+  const refused = async () => { throw Object.assign(new Error('This is not a WalletSlip signed receipt.'), { status: 422 }); };
+  let done = await checkLines([link()], SCAN, refused, () => true);
+  assert.deepEqual(done.results, [['fail', 'This is not a WalletSlip signed receipt.']]);
+  assert.equal(done.attached.size, 0);
+  assert.equal(done.unchecked, false);
+  const forged = async () => ({ overall: 'problem', checks: [{ name: 'Signed by the receiver', status: 'fail',
+    detail: 'This signature does not match.' }] });
+  done = await checkLines([link()], SCAN, forged, () => true);
+  assert.deepEqual(done.results, [['fail', 'Signed by the receiver: This signature does not match.']]);
+  assert.equal(done.unchecked, false);
+});
+
+test('a receipt that could not be checked in time says so, and the statement waits for it', async () => {
+  for (const check of [
+    async () => { throw new Error('WalletSlip took too long to answer. Please try again.'); },
+    async () => { throw new Error('Could not reach WalletSlip. Check your internet connection and try again.'); },
+    async () => { throw Object.assign(new Error('WalletSlip is busy. Please try again in a minute.'), { status: 503 }); },
+    async () => ({ overall: 'incomplete', checks: [] }),
+  ]) {
+    const done = await checkLines([link()], SCAN, check, () => true);
+    assert.equal(done.results[0][0], 'fail');
+    assert.match(done.results[0][1], /^Not checked: /);
+    assert.equal(done.attached.size, 0);
+    assert.equal(done.unchecked, true);
+  }
+});
+
+test('when the links change while one is being checked, the old check gives nothing', async () => {
+  let current = true;
+  const done = await checkLines([link()], SCAN, async () => { current = false; return { overall: 'both' }; },
+    () => current);
+  assert.equal(done, null);
+});
+
+test('links that do not match a payment are refused without asking WalletSlip', async () => {
+  let asked = 0;
+  const check = async () => { asked += 1; return { overall: 'both' }; };
+  const unpriced = { ...SCAN, payments: [{ ...PAYMENT, value: null }] };
+  const cases = [
+    ['not a link', SCAN, /not a link/],
+    [`${ORIGIN}/receipt/${TX}`, SCAN, /not a signed receipt/],
+    [link({ to: PAYER }), SCAN, /another wallet/],
+    [link({ amount: '250.6' }), SCAN, /amount/],
+    [link({ from: RECEIVER }), SCAN, /payer in this receipt/],
+    [link(), unpriced, /no price/],
+  ];
+  for (const [line, scan, problem] of cases) {
+    assert.match(matchReceipt(line, scan).problem, problem);
+    const done = await checkLines([line], scan, check, () => true);
+    assert.equal(done.results[0][0], 'fail');
+  }
+  assert.equal(asked, 0);
+});
+
+test('a refusal for a link that is too big is about the link, not a failure to check it', () => {
+  assert.deepEqual(verdict({ error: 'That file is too big.', status: 413 }), { wrong: 'That file is too big.',
+    unchecked: false });
+  assert.deepEqual(verdict({ overall: 'one' }), { wrong: '', unchecked: false });
+});
+
+// ------------------------------------------------------------------------------------- the requests
+test('a request that never answers stops at its time limit', { timeout: 5000 }, async () => {
+  globalThis.fetch = (_url, { signal }) => new Promise((_resolve, reject) => {
+    signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+  });
+  const started = Date.now();
+  await assert.rejects(postJson('/api/receipt/check', {}, 50), { message: 'WalletSlip took too long to answer. Please try again.' });
+  assert.ok(Date.now() - started < 2000);
+});
+
+test('an answer that starts but never finishes stops at the time limit too', { timeout: 5000 }, async () => {
+  globalThis.fetch = (_url, { signal }) => Promise.resolve({ ok: true, status: 200,
+    json: () => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+    }) });
+  await assert.rejects(postJson('/api/receipt/check', {}, 50), /took too long/);
+});
+
+test('an answer in time is returned, and a refusal carries its message and status', async () => {
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ overall: 'both' }) });
+  assert.deepEqual(await postJson('/api/receipt/check', {}, 1000), { overall: 'both' });
+  globalThis.fetch = async () => ({ ok: false, status: 422, json: async () => ({ error: 'Bad link.' }) });
+  await assert.rejects(postJson('/api/receipt/check', {}, 1000), (error) => error.message === 'Bad link.'
+    && error.status === 422);
+  globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
+  await assert.rejects(postJson('/api/receipt/check', {}, 1000), (error) => /Could not reach/.test(error.message)
+    && error.status === undefined);
+});
+
+test('a request with no time limit can still be stopped by its caller, as a scan is', async () => {
+  const stop = new AbortController();
+  let given = null;
+  globalThis.fetch = (_url, { signal }) => {
+    given = signal;
+    return new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+    });
+  };
+  const running = post('/api/scan', {}, stop.signal);
+  assert.equal(given, stop.signal);  // the caller's own signal, so it can also stop the answer being read later
+  stop.abort();
+  await assert.rejects(running, { name: 'AbortError' });
+});
