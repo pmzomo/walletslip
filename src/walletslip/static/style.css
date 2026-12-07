@@ -134,6 +134,30 @@ td small { display: block; color: var(--soft); font-size: 13px; overflow-wrap: a
 .callout-line { margin: 16px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--warn-bg); color: #573a00; font-size: 15px; }
 .receipt-link { font-size: 13px; white-space: nowrap; }
 .check-link { overflow-wrap: anywhere; }
+/* signed receipts */
+.badge.warn { background: var(--warn-bg); color: #573a00; }
+.verdict.good { background: var(--good-bg); border-color: var(--good); color: #0f4a2d; }
+.verdict.warn { background: var(--warn-bg); border-color: #b98a1f; color: #573a00; }
+.verdict.bad { background: var(--bad-bg); border-color: var(--bad); color: #7c1e1e; }
+#signing .verdict { padding: 18px 22px; }
+#signing .verdict strong { font-size: 24px; }
+.missing .mark { background: var(--soft); }
+.signed-part { margin: 18px 0 4px; padding: 2px 18px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--page); }
+.signed-part .split.tight { flex-wrap: wrap; gap: 4px 12px; border-bottom: 0; }
+.signed-part .split.tight h3 { margin: 12px 0 4px; }
+.signed-part .facts { margin: 6px 0 10px; font-size: 16px; }
+.signed-part .hint { margin: 4px 0 0; }
+.sides { list-style: none; margin: 0 0 6px; padding: 0; font-size: 14px; }
+.sides li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 3px 0; }
+.sides .mark { flex: 0 0 22px; height: 22px; font-size: 13px; }
+.check-row { display: flex; align-items: center; gap: 18px; margin-top: 14px; }
+.check-row .check-link { margin: 0; }
+.qr-box { flex: none; margin: 0; text-align: center; }
+.qr-box svg { display: block; width: 168px; height: 168px; }
+.qr-box figcaption { margin-top: 2px; color: var(--soft); font-size: 12px; }
+.signed-text { margin: 8px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--page); white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 ui-monospace, Consolas, monospace; }
+.attached { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--good-bg); color: #0f4a2d; font-size: 14px; }
+.receipt-row { display: block; margin-top: 3px; }
 .prose h2:not(:first-child) { margin-top: 32px; }
 .prose li { margin: 7px 0; }
 footer { padding: 20px 0 42px; color: var(--soft); font-size: 14px; }
@@ -162,6 +186,7 @@ footer p { margin: 6px 0; }
   .lines td:nth-child(4) { text-align: left; white-space: normal; }
   .slip .paper-top h2 { font-size: 24px; }
   .badge { align-self: flex-start; }
+  .check-row { flex-direction: column; align-items: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 @media print {
@@ -180,4 +205,22 @@ footer p { margin: 6px 0; }
   table, th { font-size: 11px; }
   td small { font-size: 10px; }
   .hint, .source { font-size: 12px; }
+  .qr-box svg { width: 34mm; height: 34mm; }
+  .signed-part, .check-row { break-inside: avoid; }
+  /* on paper, a receipt's QR code and check link come straight after what it was for, so they are on page one */
+  #receipt { display: flex; flex-direction: column; }
+  #receipt > * { order: 2; }
+  #receipt > .paper-top, #receipt > .signed-part, #receipt > .check-row { order: 1; }
+  #receipt > .check-row { margin: 4px 0 10px; }
+  .paper details:not([open]) { display: none; }
+  .slip .paper-top { padding-bottom: 10px; }
+  .slip .paper-top h2 { font-size: 24px; }
+  .slip .worth strong { font-size: 20px; }
+  .slip .facts { margin: 10px 0; gap: 3px 18px; }
+  .slip .signed-part { margin: 10px 0 4px; }
+  .slip h3 { margin-top: 12px; }
+  .slip .plain-list li { margin: 2px 0; }
 }
+.small-checks li { padding: 6px 0; font-size: 14px; }
+.small-checks li::before { content: "✓ "; color: var(--good); font-weight: 700; }
+.small-checks li.fail::before { content: "✕ "; color: var(--bad); }

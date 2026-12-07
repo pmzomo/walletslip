@@ -1,5 +1,5 @@
 import { $, bankSource, cents, explorer, fromCents, group, h, money, post, receiptLink, renderStatement, senders,
-  shortPrice, showAlert, when, workingPrice } from './common.js';
+  shortPrice, showAlert, signedBy, signedFrom, when, workingPrice } from './common.js';
 import { checkLink } from './link.js';
 import { connectWallet, hasWallet, signMessage, walletAppLinks } from './wallet.js';
 
@@ -8,6 +8,7 @@ let scan = null;        // the last scan's results
 let made = null;        // { payload, fingerprint, message, signature, link }
 let running = null;     // AbortController for the scan in progress
 const picked = new Map();  // payment id -> label
+const attached = new Map();  // payment id -> a signed receipt for it: { from, invoice, purpose, signatures }
 
 const day = (date) => date.toISOString().slice(0, 10);
 
@@ -28,6 +29,9 @@ function go(step) {
 
 function restart() {
   picked.clear();
+  attached.clear();
+  $('#receipts').value = '';
+  $('#receipts-found').replaceChildren();
   scan = made = null;
   $('#sure').checked = false;
   showAlert('');
@@ -152,7 +156,50 @@ function row(payment) {
         + `(Central Bank of Kenya rate for ${payment.rate_day})`),
       payment.note && h('p', { class: 'warn' }, payment.note),
       payment.reason && h('p', { class: 'warn' }, payment.reason),
+      attached.has(payment.id) ? h('p', { class: 'attached' }, `✓ ${receiptWords(attached.get(payment.id))}`) : null,
       label));
+}
+
+// ------------------------------------------------------------------------------------- signed receipts
+function receiptWords(receipt) {
+  return `Signed receipt: ${receipt.invoice ? `invoice ${receipt.invoice}, ` : ''}for "${receipt.purpose}", signed `
+    + `by ${signedBy(receipt.signatures)}.`;
+}
+
+// A signed receipt's link, matched to a payment in this list. The server checks its signatures when the statement is
+// made, so a link that only looks right is never enough.
+function readReceipt(line) {
+  let url;
+  try {
+    url = new URL(line.trim());
+  } catch {
+    return ['bad', 'This is not a link.'];
+  }
+  const tx = decodeURIComponent(url.pathname).match(/^\/receipt\/([1-9A-HJ-NP-Za-km-z]{80,90})$/)?.[1];
+  const found = tx && signedFrom(new URLSearchParams(url.hash.slice(1)), tx);
+  if (!found) {
+    return ['bad', 'This link is not a signed receipt. Open the payment\'s receipt, add what it was for and sign it.'];
+  }
+  const { claim, signatures } = found;
+  if (claim.to !== scan.wallet) return ['bad', 'This receipt is for a payment to another wallet.'];
+  const payment = scan.payments.find((p) => p.signature === tx && p.asset === claim.asset);
+  if (!payment) return ['bad', 'This receipt is not for one of the payments listed here.'];
+  if (payment.amount !== claim.amount) return ['bad', 'The amount in this receipt does not match the payment.'];
+  attached.set(payment.id, { from: claim.from, invoice: claim.invoice, purpose: claim.purpose,
+    signatures: { to: signatures.to || '', from: signatures.from || '' } });
+  if (!picked.has(payment.id)) picked.set(payment.id, '');
+  return ['good', `${when(payment.received_at)}, ${group(payment.amount)} ${payment.asset}: `
+    + receiptWords(attached.get(payment.id))];
+}
+
+function readReceipts() {
+  attached.clear();
+  const lines = $('#receipts').value.split(/\s+/).filter(Boolean).slice(0, 200);
+  $('#receipts-found').replaceChildren(...lines.map((line) => {
+    const [kind, text] = readReceipt(line);
+    return h('li', { class: kind === 'good' ? 'pass' : 'fail' }, text);
+  }));
+  renderReview();
 }
 
 function renderReview() {
@@ -199,7 +246,8 @@ async function create(event) {
   try {
     const response = await post('/api/statement', { wallet: scan.wallet, first: scan.first, last: scan.last,
       currency: scan.currency, name: $('#name').value,
-      selected: [...picked].map(([id, label]) => ({ id, label })) });
+      selected: [...picked].map(([id, label]) => ({ id, label, ...(attached.has(id) ? { receipt: attached.get(id) }
+        : {}) })) });
     made = { ...(await response.json()), signature: '', link: null };
     renderMade();
     go(3);
@@ -312,10 +360,12 @@ function saveCsv() {
   const kes = payload.currency === 'kes';
   const rows = [['Received (UTC)', 'Label', 'From', 'Asset', 'Amount', `Price (${currency})`, 'Price time (UTC)',
     `Value (${currency})`, 'Price source', 'Transaction',
-    ...(kes ? ['Price (USD)', 'CBK rate (KES for 1 USD)', 'CBK rate date'] : [])],
+    ...(kes ? ['Price (USD)', 'CBK rate (KES for 1 USD)', 'CBK rate date'] : []),
+    'Invoice (signed receipt)', 'For (signed receipt)', 'Receipt signed by'],
   ...payload.payments.map((p) => [p.received_at, p.label, p.senders.join(' '), p.asset, p.amount, p.price,
     p.price_at, p.value, payload.price_source, p.signature,
-    ...(kes ? [p.usd_price, p.rate, p.rate_day] : [])]),
+    ...(kes ? [p.usd_price, p.rate, p.rate_day] : []),
+    p.receipt?.invoice ?? '', p.receipt?.purpose ?? '', p.receipt ? signedBy(p.receipt.signatures) : '']),
   ['Total', '', '', '', '', '', '', payload.totals.value, '', '']];
   save(fileName('csv'), 'text/csv;charset=utf-8', `﻿${rows.map((r) => r.map(csvCell).join(',')).join('\r\n')}`);
 }
@@ -325,6 +375,8 @@ async function start() {
   $('#find').addEventListener('submit', find);
   $('#confirm').addEventListener('submit', create);
   $('#toggle').addEventListener('click', toggleAll);
+  $('#receipts').addEventListener('change', readReceipts);
+  $('#receipts').addEventListener('paste', () => setTimeout(readReceipts, 0));
   $('#stop').addEventListener('click', () => running?.abort());
   $('#sign').addEventListener('click', sign);
   $('#save-file').addEventListener('click', saveFile);

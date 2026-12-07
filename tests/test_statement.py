@@ -246,7 +246,7 @@ BROKEN = {
     'extra field': lambda d: {**d, 'extra': 1},
     'extra payload field': lambda d: {**d, 'payload': {**d['payload'], 'extra': 1}},
     'signature is a number': lambda d: {**d, 'signature': 5},
-    'another version': lambda d: {**d, 'payload': {**d['payload'], 'version': 2}},
+    'another version': lambda d: {**d, 'payload': {**d['payload'], 'version': 3}},
     'version is true': lambda d: {**d, 'payload': {**d['payload'], 'version': True}},
     'another network': lambda d: {**d, 'payload': {**d['payload'], 'network': 'solana-devnet'}},
     'no payments': lambda d: {**d, 'payload': {**d['payload'], 'payments': []}},

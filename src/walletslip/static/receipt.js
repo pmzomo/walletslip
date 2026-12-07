@@ -1,10 +1,19 @@
 // A receipt for one Solana transaction. Everything from Solana or CoinGecko is added as text, never as HTML.
-import { $, bankSource, explorer, group, h, short, showAlert, workingPrice } from './common.js';
+//
+// A receipt can also carry what the payment was for (an invoice number and a few words), signed by the receiver, the
+// payer or both. Those details and signatures live only in the link, after the "#". The page sends them to be checked,
+// and nothing is saved.
+import { $, bankSource, explorer, group, h, post, short, showAlert, signedFrom, signedLink, workingPrice }
+  from './common.js';
+import { qrSvg } from './qr.js';
+import { hasWallet, signAs, walletAppLinks } from './wallet.js';
 
 const SIGNATURE = /[1-9A-HJ-NP-Za-km-z]{80,90}/;
 const PRICE_SOURCE = () => h('a', { href: 'https://www.coingecko.com?utm_source=walletslip&utm_medium=referral',
   rel: 'noopener' }, 'CoinGecko');
 let receipt = null;
+let signed = null;   // { claim, signatures } from the link, when it carries signed details
+let checked = null;  // the check of those details, from the server
 
 // ------------------------------------------------------------------------------------- small helpers
 const strip = (text) => String(text).replace(/^-/, '');
@@ -45,7 +54,7 @@ function change(line) {
   const value = line.now?.change;
   if (value === undefined || value === null) return '';
   const number = Number(value);
-  if (number === 0) return 'no change since';
+  if (number === 0) return 'unchanged since';
   return `${number > 0 ? 'up' : 'down'} ${group(strip(value))}% since`;
 }
 
@@ -170,19 +179,188 @@ function everyone() {
     receipt.more_parties ? h('p', { class: 'hint' }, `And ${receipt.more_parties} more.`) : null);
 }
 
+// ------------------------------------------------------------------------------------- signed details
+const SIDES = { to: 'receiver', from: 'payer' };
+const VERDICTS = {
+  both: ['Signed by both sides', 'good', 'The receiver and the payer both signed these details, and the payment on '
+    + 'Solana matches them.'],
+  one: ['Signed by one side so far', 'warn', 'The payment on Solana matches these details. The other side has not '
+    + 'signed them yet.'],
+  problem: ['Do not rely on these details', 'bad', 'At least one check failed. See below.'],
+  incomplete: ['Not checked yet', 'warn', 'Solana could not be read just now. Please try again later.'],
+};
+const MARKS = { pass: '✓', fail: '✕', missing: '·', unknown: '?' };
+
+function signedPart() {
+  if (!signed) return null;
+  const { claim } = signed;
+  const verdict = VERDICTS[checked?.overall] ?? VERDICTS.incomplete;
+  const sides = ['to', 'from'].map((role) => {
+    const status = checked?.checks.find((c) => c.name === `Signed by the ${SIDES[role]}`)?.status ?? 'unknown';
+    const word = { pass: 'signed', fail: 'signature does not match', missing: 'has not signed yet' }[status]
+      ?? 'not checked';
+    return h('li', { class: status }, h('span', { class: 'mark', 'aria-hidden': 'true' }, MARKS[status] ?? '?'),
+      h('span', {}, `The ${SIDES[role]} `, address(claim[role]), ` ${word}`));
+  });
+  return h('section', { class: 'signed-part' },
+    h('div', { class: 'split tight' }, h('h3', {}, 'What it was for'),
+      h('p', { class: `badge ${verdict[1]}` }, verdict[0])),
+    h('dl', { class: 'facts' },
+      claim.invoice && h('dt', {}, 'Invoice'), claim.invoice && h('dd', {}, claim.invoice),
+      h('dt', {}, 'For'), h('dd', {}, claim.purpose)),
+    h('ul', { class: 'sides' }, sides),
+    h('p', { class: 'hint' }, 'A signature shows that the wallet\'s key approved these details. It does not prove who '
+      + 'owns the wallet, or that anything was delivered.'));
+}
+
+// The QR code holds the whole link, signatures included, so a printed receipt can be checked with a phone.
+function qrPart() {
+  try {
+    return h('figure', { class: 'qr-box' }, qrSvg(location.href, 'QR code that opens this receipt\'s link'),
+      h('figcaption', {}, 'Scan to check this receipt'));
+  } catch {
+    return null;  // a link too long for a QR code: the printed link below still works
+  }
+}
+
+// What the receiver or the payer can do next: add the details and sign, countersign, or share.
+function renderSigning() {
+  const box = $('#signing');
+  if (signed) return renderChecked(box);
+  if (!receipt.signing) {  // a payment that cannot be signed says why; swaps and the like say nothing
+    box.replaceChildren(h('p', { class: 'hint' }, h('strong', {}, 'Why this receipt cannot be signed: '),
+      receipt.signing_problem));
+    box.hidden = !['sent', 'received'].includes(receipt.kind) || !receipt.signing_problem;
+    return;
+  }
+  const { to, from } = receipt.signing;
+  box.replaceChildren(
+    h('h2', { id: 'signing-title' }, 'Add what it was for, and sign it'),
+    h('p', {}, 'Solana shows that money moved, not what it was for. Add the invoice number and what the payment was for, '
+      + 'then sign them with your wallet. The other side can sign too, so the receipt shows that you both agree.'),
+    h('form', { id: 'sign-form', novalidate: true, onsubmit: signDetails },
+      h('div', { class: 'grid' },
+        h('div', { class: 'field' }, h('label', { for: 'invoice' }, 'Invoice number (optional)'),
+          h('input', { id: 'invoice', maxlength: 40, autocomplete: 'off' })),
+        h('div', { class: 'field' }, h('label', { for: 'purpose' }, 'What it was for'),
+          h('input', { id: 'purpose', maxlength: 120, autocomplete: 'off', required: true,
+            placeholder: 'Such as: logo design, November' }))),
+      h('p', { class: 'hint' }, 'Either side can sign first: the receiver (', address(to), ') or the payer (',
+        address(from), '). Your wallet app shows you the exact text before you sign. Signing is free and cannot move '
+        + 'money.'),
+      openInWallet(),
+      h('button', { class: 'button', type: 'submit' }, 'Sign with my wallet')),
+    h('p', { class: 'hint' }, 'We do not save these details. They live in the receipt\'s link, after the "#", which '
+      + 'browsers do not send when they open a page. To check them, this page sends them to WalletSlip, which checks '
+      + 'them and forgets them.'));
+  box.hidden = false;
+}
+
+function renderChecked(box) {
+  const { claim, signatures } = signed;
+  const verdict = VERDICTS[checked?.overall] ?? VERDICTS.incomplete;
+  const missing = ['to', 'from'].find((role) => !signatures[role]);
+  const parts = [
+    h('h2', { id: 'signing-title' }, 'Signed details'),
+    h('div', { class: `verdict ${verdict[1]}`, tabindex: '-1' }, h('strong', {}, verdict[0]), h('p', {}, verdict[2])),
+    h('ul', { class: 'checks' }, (checked?.checks ?? []).map((check) => h('li', { class: check.status },
+      h('span', { class: 'mark', 'aria-hidden': 'true' }, MARKS[check.status] ?? '?'),
+      h('div', {}, h('strong', {}, check.name), h('p', {}, check.detail))))),
+  ];
+  if (missing && checked?.overall === 'one') {
+    parts.push(h('div', { class: 'callout' }, h('div', {},
+      h('strong', {}, `Now send this link to the ${SIDES[missing]}`),
+      h('p', {}, `When the ${SIDES[missing]} signs it, they get a new link with both signatures to send back to you.`)),
+    h('div', { class: 'buttons' }, h('button', { type: 'button', class: 'button quiet', onclick: copy }, 'Copy the link'),
+      h('button', { type: 'button', class: 'button', onclick: countersign },
+        `I am the ${SIDES[missing]}: sign with my wallet`))));
+    parts.push(openInWallet());
+  }
+  if (checked?.message) {
+    parts.push(h('details', { class: 'more' }, h('summary', {}, 'The exact text that was signed'),
+      h('pre', { class: 'signed-text' }, checked.message),
+      h('p', { class: 'hint' }, 'Anyone can check a signature without WalletSlip: it is an Ed25519 signature of this '
+        + 'text, by the wallet\'s address, written in base58 in the link. ', h('a', { href: '/how#signed' },
+        'How to check it yourself'))));
+  }
+  if (checked?.overall === 'both' || checked?.overall === 'one') {
+    parts.push(h('h3', {}, 'Add it to your income statement'),
+      h('p', {}, `When you make a statement for ${short(claim.to)}, paste this link under "Signed receipts". The `
+        + 'statement then shows the invoice and what the payment was for, and anyone who checks the statement checks '
+        + 'these signatures too. ', h('a', { href: '/' }, 'Make a statement')));
+  }
+  box.replaceChildren(...parts.filter(Boolean));
+  box.hidden = false;
+}
+
+// On a phone without a wallet, signing only works inside a wallet app's own browser.
+function openInWallet() {
+  if (hasWallet() || !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) return null;
+  return h('p', { class: 'hint' }, 'To sign on a phone, open this page in your wallet app: ',
+    ...walletAppLinks(location.href, location.origin).flatMap(([name, href], i) => [i ? ' or ' : '',
+      h('a', { href, rel: 'noopener' }, name)]), '.');
+}
+
+async function signDetails(event) {
+  event.preventDefault();
+  showAlert('');
+  const purpose = $('#purpose').value.trim();
+  if (!purpose) {
+    showAlert('Say what the payment was for.');
+    $('#purpose').focus();
+    return;
+  }
+  const button = event.submitter || $('#sign-form button[type=submit]');
+  button.disabled = true;
+  try {
+    const made = await (await post('/api/receipt/claim', { signature: receipt.signature, to: receipt.signing.to,
+      asset: receipt.signing.asset, invoice: $('#invoice').value, purpose })).json();
+    const { claim } = made;
+    const { address: who, signature } = await signAs({ [claim.to]: 'receiver', [claim.from]: 'payer' }, made.message);
+    const role = who === claim.to ? 'to' : 'from';
+    // Check it from the new link, exactly as anyone who opens the link will.
+    history.replaceState(null, '', signedLink({ claim, signatures: { [role]: signature } }, receipt.currency));
+    await load(claim.tx);
+  } catch (error) {
+    showAlert(error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function countersign(event) {
+  showAlert('');
+  const { claim, signatures } = signed;
+  const role = signatures.to ? 'from' : 'to';
+  event.target.disabled = true;
+  try {
+    const { signature } = await signAs({ [claim[role]]: SIDES[role] }, checked.message);
+    history.replaceState(null, '', signedLink({ claim, signatures: { ...signatures, [role]: signature } },
+      receipt.currency));
+    await load(claim.tx);
+  } catch (error) {
+    showAlert(error.message);
+  } finally {
+    event.target.disabled = false;
+  }
+}
+
 function render(data) {
   receipt = data;
   const badge = receipt.ok ? h('p', { class: 'badge good' }, '✓ Final on Solana')
     : h('p', { class: 'badge bad' }, '✕ Failed on Solana');
   $('#receipt').replaceChildren(...[
     h('div', { class: 'paper-top' },
-      h('div', {}, h('p', { class: 'kicker' }, 'Receipt'), h('h2', {}, headline()), ...worth()), badge),
-    facts(), table(), swapNote(), ...valuation(), ...notes(), everyone(),
+      h('div', {}, h('p', { class: 'kicker' }, signed ? 'Signed receipt' : 'Receipt'), h('h2', {}, headline()),
+        ...worth()), badge),
+    signedPart(), facts(), table(), swapNote(), ...valuation(), ...notes(), everyone(),
     h('p', { class: 'source' }, 'Price data by ', PRICE_SOURCE(), receipt.currency === 'kes' ? bankSource() : '',
       '. This receipt is read again from Solana and CoinGecko every time its link is opened, so it cannot be edited.'),
-    h('p', { class: 'hint check-link' }, 'Check this receipt: ', h('a', { href: location.href }, location.href)),
+    h('div', { class: 'check-row' }, qrPart(),
+      h('p', { class: 'hint check-link' }, 'Check this receipt: ', h('a', { href: location.href }, location.href))),
   ].filter(Boolean));
   document.title = `${headline()} | WalletSlip receipt`;
+  renderSigning();
   $('#done').hidden = false;
   $('#receipt').focus();
 }
@@ -200,6 +378,8 @@ async function load(signature) {
   const options = new URLSearchParams(location.hash.slice(1));
   const currency = options.get('in') || 'usd';
   const wallet = options.get('for') || '';
+  signed = signedFrom(options, signature);
+  checked = null;
   $('#tx').value = signature;
   $('#wallet').value = wallet;
   if ([...$('#currency').options].some((o) => o.value === currency)) $('#currency').value = currency;
@@ -210,9 +390,17 @@ async function load(signature) {
   try {
     const query = new URLSearchParams({ currency });
     if (wallet) query.set('wallet', wallet);
-    const response = await fetch(`/api/receipt/${encodeURIComponent(signature)}?${query}`);
+    const [response, check] = await Promise.all([
+      fetch(`/api/receipt/${encodeURIComponent(signature)}?${query}`),
+      signed ? post('/api/receipt/check', signed).then((r) => r.json()).catch((error) => ({ error })) : null]);
     const answer = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(answer.error || 'Something went wrong. Please try again.');
+    if (check?.error) {  // the receipt itself is fine; only its signed details could not be checked
+      showAlert(check.error.message || 'The signed details in this link could not be checked.');
+      signed = null;
+    } else {
+      checked = check;
+    }
     render(answer);
   } catch (error) {
     $('#ask').hidden = false;

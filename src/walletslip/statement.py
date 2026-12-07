@@ -3,6 +3,10 @@
 The server reads each chosen payment from Solana again and prices it, so a browser cannot change an amount. The wallet
 can then sign the statement's SHA-256 fingerprint. Checking repeats all of that independently. The result is "verified"
 only if every check was completed and passed.
+
+A payment can carry a signed receipt (see signed.py): what it was for, signed by the receiver, the payer or both. Its
+signatures are checked when the statement is made and again whenever it is checked. Statements made before receipts
+existed are version 1, and are checked exactly as before.
 """
 import base64
 import binascii
@@ -18,13 +22,15 @@ from typing import Any
 from solders.pubkey import Pubkey
 from solders.signature import Signature
 
+from . import signed
 from .assets import BY_SYMBOL, CURRENCIES, Asset
 from .fx import Valuer
 from .prices import MAX_GAP, PricePoint, PriceUnavailable
 from .solana import PAYMENT, REASONS, Payment, Reader, SolanaError, clean_address
 
 FORMAT = 'walletslip-statement'
-VERSION = 1
+VERSION = 2
+VERSIONS = (1, 2)  # version 2 added signed receipts to payments
 MAX_PAYMENTS = 200
 MAX_DAYS = 366
 CENT = Decimal('0.01')
@@ -187,7 +193,7 @@ def build(reader: Reader, prices: Valuer, *, wallet: str, first: str, last: str,
     if len(selected) > MAX_PAYMENTS:
         raise StatementError(f'A statement can have up to {MAX_PAYMENTS} payments. Choose a shorter period.')
     reader.check_network()
-    found: dict[str, tuple[Payment, str]] = {}
+    found: dict[str, tuple[Payment, str, dict[str, Any] | None]] = {}
     for item in selected:
         signature, _, symbol = str(item.get('id', '')).partition(':')
         key = f'{signature}:{symbol}'
@@ -196,9 +202,11 @@ def build(reader: Reader, prices: Valuer, *, wallet: str, first: str, last: str,
         payment = reader.payment(wallet, signature, symbol, patient=True)
         if payment is None or not start <= payment.received_at < end:
             raise StatementError('One of the payments could not be found for this wallet and period.')
-        found[key] = payment, clean_text(item.get('label', ''), 80)
+        receipt = item.get('receipt')
+        found[key] = (payment, clean_text(item.get('label', ''), 80),
+                      None if receipt is None else signed.for_statement(wallet, payment, receipt))
     rows = []
-    for payment, label in sorted(found.values(), key=lambda x: (x[0].received_at, x[0].id)):
+    for payment, label, receipt in sorted(found.values(), key=lambda x: (x[0].received_at, x[0].id)):
         asset = BY_SYMBOL[payment.symbol]
         point = prices.price_at(asset.coin_id, currency, payment.received_at)
         rows.append({'signature': payment.signature, 'asset': asset.symbol, 'mint': asset.mint,
@@ -207,6 +215,8 @@ def build(reader: Reader, prices: Valuer, *, wallet: str, first: str, last: str,
                      'price_at': iso(point.at), 'value': str(value_of(asset, payment.atomic, point))})
         if point.usd_price is not None and point.rate is not None:
             rows[-1].update(usd_price=plain(point.usd_price), rate=plain(point.rate), rate_day=point.rate_day)
+        if receipt is not None:
+            rows[-1]['receipt'] = receipt
     payload = {'format': FORMAT, 'version': VERSION, 'network': 'solana-mainnet', 'wallet': wallet, 'name': name,
                'currency': currency, 'period': {'from': first, 'to': last}, 'price_source': source_for(currency),
                'payments': rows, 'totals': totals(rows),
@@ -236,7 +246,7 @@ def parse_document(document: object) -> tuple[dict[str, Any], str]:
     payload, signature = document.get('payload'), document.get('signature', '')
     if not isinstance(payload, dict) or set(payload) != PAYLOAD_KEYS or not isinstance(signature, str):
         raise wrong
-    if payload['format'] != FORMAT or payload['version'] != VERSION or isinstance(payload['version'], bool):
+    if payload['format'] != FORMAT or payload['version'] not in VERSIONS or isinstance(payload['version'], bool):
         raise StatementError('This statement was made with a different version of WalletSlip.')
     try:
         _need(payload['network'] == 'solana-mainnet' and isinstance(payload['currency'], str))
@@ -251,7 +261,11 @@ def parse_document(document: object) -> tuple[dict[str, Any], str]:
         _need(isinstance(rows, list) and 0 < len(rows) <= MAX_PAYMENTS)
         seen = set()
         for row in rows:
-            _need(isinstance(row, dict) and set(row) == PAYMENT_KEYS | (KES_KEYS if kes else set()))
+            keys = PAYMENT_KEYS | (KES_KEYS if kes else set())
+            _need(isinstance(row, dict) and (set(row) == keys or (payload['version'] >= 2 and set(row) == keys | {
+                'receipt'})))
+            _need('receipt' not in row or (isinstance(row['receipt'], dict)
+                                           and set(row['receipt']) == signed.RECEIPT_KEYS))
             _need(_is_signature(row['signature']))
             asset = BY_SYMBOL[row['asset']]
             _need(row['mint'] == asset.mint and clean_text(row['label'], 80) == row['label'])
@@ -269,6 +283,15 @@ def parse_document(document: object) -> tuple[dict[str, Any], str]:
     except (KeyError, ValueError, TypeError, AttributeError, SolanaError, StatementError) as exc:
         raise wrong from exc
     return payload, signature
+
+
+def receipts_text(rows: list[dict[str, Any]]) -> str:
+    both = sum(1 for row in rows if all(row['receipt']['signatures'].values()))
+    one = len(rows) - both
+    count = f'{len(rows)} {"payment has a signed receipt" if len(rows) == 1 else "payments have signed receipts"}'
+    sides = ' and '.join(part for part in (both and f'{both} signed by both sides', one and f'{one} by one side so far')
+                         if part)
+    return f'{count}, {sides}. Every signature matches, and each receipt names the payment\'s sender as its payer.'
 
 
 def _result(name: str, status: str, detail: str) -> dict[str, str]:
@@ -364,6 +387,15 @@ def verify(reader: Reader, prices: Valuer, document: object) -> dict[str, Any]:
                                                    'now.'))
     else:
         checks.append(_result('Values', 'pass', f'All {len(rows)} values match {source}, within 1%.'))
+
+    receipts = [row for row in rows if 'receipt' in row]
+    if receipts:
+        bad = sum(1 for row in receipts if not signed.statement_receipt_ok(payload['wallet'], row))
+        if bad:
+            checks.append(_result('Signed receipts', 'fail', f'{bad} of {len(receipts)} signed receipts do not match '
+                                                             'their payments, or a signature does not match.'))
+        else:
+            checks.append(_result('Signed receipts', 'pass', receipts_text(receipts)))
 
     if payload['totals'] == totals(rows):
         checks.append(_result('Totals', 'pass', 'The totals add up.'))

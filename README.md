@@ -21,6 +21,11 @@ WalletSlip:
    network fee, and links to the transaction on Solana Explorer and Solscan. Paste a transaction link from your wallet
    app and share the receipt's link. It is read again from Solana and CoinGecko every time it is opened, so it cannot
    be edited.
+7. **Lets both sides sign what a payment was for.** On a receipt for a payment, add the invoice number and what it was
+   for, and sign them with your wallet. The payer can countersign the same details. Anyone with the link sees three
+   checks: the payment matches Solana exactly, the receiver's signature matches, and the payer's signature matches. The
+   receipt has a QR code with the whole link, and your income statement can carry it, so the statement shows what each
+   payment was for and who signed. Nothing is saved: the details travel in the link.
 
 <!-- Before publishing: add 2 to 4 screenshots of a real wallet that its owner has agreed to show. -->
 
@@ -105,6 +110,10 @@ It was published separately before this project. WalletSlip's own code adds SOL,
   balance changes: tokens over all of their token accounts, and SOL including wrapped SOL. The network fee is shown on
   its own, with who paid it. The SOL that keeps a new token account open is a deposit: when one wallet pays it for
   another, the receipt says so, and never counts it as a payment.
+- **Signed receipts are checked against Solana.** The details name the transaction, the payer, the receiver, the token
+  and the exact amount. A receipt is only for a payment from one other wallet that the receiver did not sign, read the
+  same way as a statement's payments. Wallets sign the details' text (Ed25519 over its UTF-8 bytes, in base58), which
+  anyone can check without WalletSlip. See [How it works](https://wslip.sayaricyber.co.ke/how#signed).
 
 ## How checking works
 
@@ -124,14 +133,19 @@ part after "#" to a server. The Check page sends the statement to be checked, ex
 nothing is saved. A statement too long for a link (over 60,000 characters packed) is checked with its file. A printed
 copy cannot be clicked.
 
-The result is **Verified** only if all five checks are completed and pass. If any check fails, it says **Do not rely on
+When payments carry signed receipts, a sixth check, **Signed receipts**, checks every signature in them again, and
+that each receipt names the payment's sender as its payer.
+
+The result is **Verified** only if all the checks are completed and pass. If any check fails, it says **Do not rely on
 this statement**. If nothing fails but something could not be checked, it says **Not verified**. A network problem can
 never lead to "Verified". The wallet's owner is the person most likely to cheat, so our tests include false statements
 with a **valid signature**.
 
 ### What it cannot prove
 
-- Who the owner or senders are, or why someone was paid. Names and labels are typed by the owner.
+- Who the owner or senders are, or why someone was paid. Names and labels are typed by the owner. A signed receipt shows
+  that the wallets that signed it approved what a payment was for, not who owns those wallets or that anything was
+  delivered.
 - That there is no other income. Someone can also send money to themselves from a wallet they did not list.
 - Whether the owner paid a sender back, or owns the sending wallet. When WalletSlip first finds payments, it warns about
   senders the wallet also paid in that period, and about wallets the owner listed. It cannot do this when it checks a
@@ -149,6 +163,9 @@ tax, legal or financial advice.
 - The check link holds the whole statement, including the wallet address, so share it like the file.
 - A receipt's link holds only the transaction ID. The wallet and currency you chose go after the "#", which browsers
   never send to a server. Receipts are never saved: each one is read again when its link is opened.
+- A signed receipt's details (invoice number, what it was for, signatures) also go after the "#". To check them, the
+  page sends them once, and they are never saved. Its QR code is drawn in the browser, so the details never reach a
+  server for that either.
 - On a phone, a wallet can only sign inside its own app's browser. If none is found, WalletSlip offers links that open it
   in [Phantom](https://docs.phantom.com/phantom-deeplinks/other-methods/browse) or
   [Solflare](https://docs.solflare.com/solflare/technical/deeplinks/other-methods/browse) before you start.
@@ -192,6 +209,8 @@ Without an API key, they can take several minutes.
 | `src/walletslip/fx.py` | Finds Central Bank of Kenya rates and works out KES prices |
 | `src/walletslip/statement.py` | Makes and checks statements |
 | `src/walletslip/receipt.py` | Makes a receipt for one transaction |
+| `src/walletslip/signed.py` | Builds the text that both sides sign, and checks signed receipts against Solana |
+| `src/walletslip/static/qr.js` | Draws QR codes in the browser. Tested module for module against the python qrcode library |
 | `src/walletslip/web.py` | Runs the website and API |
 | `src/walletslip/static/` | Contains the pages. There is no build step |
 | `src/walletslip/static/link.js` | Packs a signed statement into a check link, and safely unpacks one |

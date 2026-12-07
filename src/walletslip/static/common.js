@@ -57,6 +57,45 @@ export function receiptLink(signature, wallet, currency) {
     rel: 'noopener' }, 'Receipt');
 }
 
+// A signed receipt's link. Everything after the "#" stays in the browser.
+export function signedLink({ claim, signatures }, currency, origin = location.origin) {
+  const extra = new URLSearchParams();
+  if (currency && currency !== 'usd') extra.set('in', currency);
+  extra.set('for', claim.to);
+  extra.set('from', claim.from);
+  extra.set('amount', claim.amount);
+  extra.set('asset', claim.asset);
+  if (claim.invoice) extra.set('invoice', claim.invoice);
+  extra.set('purpose', claim.purpose);
+  if (signatures.to) extra.set('rs', signatures.to);
+  if (signatures.from) extra.set('ps', signatures.from);
+  return `${origin}/receipt/${encodeURIComponent(claim.tx)}#${extra}`;
+}
+
+// The signed details in a link, or null when it has none.
+export function signedFrom(options, signature) {
+  if (!options.get('purpose') || !(options.get('rs') || options.get('ps'))) return null;
+  const signatures = {};
+  if (options.get('rs')) signatures.to = options.get('rs');
+  if (options.get('ps')) signatures.from = options.get('ps');
+  return { claim: { version: 1, tx: signature, from: options.get('from') || '', to: options.get('for') || '',
+    asset: options.get('asset') || '', amount: options.get('amount') || '', invoice: options.get('invoice') || '',
+    purpose: options.get('purpose') }, signatures };
+}
+
+// "the receiver and the payer", from a receipt's signatures.
+export function signedBy(signatures) {
+  const sides = [signatures.to && 'the receiver', signatures.from && 'the payer'].filter(Boolean);
+  return sides.join(' and ') || 'nobody yet';
+}
+
+// A signed receipt kept in a statement, as the receipt link that shows it.
+export function statementReceiptLink(row, wallet, currency) {
+  const { receipt } = row;
+  return signedLink({ claim: { tx: row.signature, from: receipt.from, to: wallet, amount: row.amount, asset: row.asset,
+    invoice: receipt.invoice, purpose: receipt.purpose }, signatures: receipt.signatures }, currency);
+}
+
 export function senders(list) {
   if (!list.length) return ['sender unknown'];
   return list.slice(0, 3).flatMap((a, i) => [i ? ', ' : '', explorer('address', a, short(a))])
@@ -116,7 +155,11 @@ export function renderStatement(target, payload, { signed, fingerprint, link }) 
         .map((text, i) => h('th', { class: i > 1 && 'num', scope: 'col' }, text)))),
       h('tbody', {}, payload.payments.map((row) => h('tr', {},
         h('td', {}, explorer('tx', row.signature, when(row.received_at)), ' · ',
-          receiptLink(row.signature, payload.wallet, currency), row.label && h('small', {}, `Label: ${row.label}`)),
+          receiptLink(row.signature, payload.wallet, currency), row.label && h('small', {}, `Label: ${row.label}`),
+          row.receipt && h('small', { class: 'receipt-row' }, `Signed receipt: ${row.receipt.invoice
+            ? `invoice ${row.receipt.invoice}, ` : ''}for "${row.receipt.purpose}", signed by `
+            + `${signedBy(row.receipt.signatures)}. `, h('a', { href: statementReceiptLink(row, payload.wallet,
+            currency), rel: 'noopener' }, 'Check it'))),
         h('td', {}, senders(row.senders)),
         h('td', { class: 'num' }, `${group(row.amount)} ${row.asset}`),
         h('td', { class: 'num' }, group(shortPrice(row.price)), h('small', {}, `at ${row.price_at.slice(11, 16)} UTC`),
@@ -132,7 +175,10 @@ export function renderStatement(target, payload, { signed, fingerprint, link }) 
         + 'digit.' : ''),
     h('p', { class: 'hint' }, 'The name and labels were typed by the wallet\'s owner, and nobody has checked them. This '
       + 'statement shows what the wallet received. It does not prove who paid, why they paid, or that the owner has '
-      + 'no other income. It is not tax advice.'));
+      + 'no other income. It is not tax advice.'),
+    ...(payload.payments.some((row) => row.receipt) ? [h('p', { class: 'hint' }, 'A signed receipt shows that the '
+      + 'wallets that signed it approved what that payment was for. It does not prove who owns those wallets, or that '
+      + 'anything was delivered.')] : []));
 }
 
 // A dollar price with enough digits for "price x rate" to match the KES price shown. It works on the text, so there are

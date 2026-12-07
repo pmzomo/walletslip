@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
 
-from . import __version__, receipt, statement
+from . import __version__, receipt, signed, statement
 from .assets import ASSETS, BY_SYMBOL, CURRENCIES, DUST, TODAY_ONLY
 from .fx import CentralBank, Valuer
 from .prices import MAX_GAP, CoinGecko, PriceServiceBusy, PriceUnavailable
@@ -82,6 +82,15 @@ class ScanIn(BaseModel):
 class SelectedIn(BaseModel):
     id: Annotated[str, StringConstraints(max_length=120)]
     label: Annotated[str, StringConstraints(max_length=200)] = ''
+    receipt: dict[str, Any] | None = None  # a signed receipt for this payment, checked by signed.for_statement
+
+
+class ClaimIn(BaseModel):
+    signature: Short
+    to: Short
+    asset: Short
+    invoice: Annotated[str, StringConstraints(max_length=200)] = ''
+    purpose: Annotated[str, StringConstraints(max_length=400)] = ''
 
 
 class StatementIn(BaseModel):
@@ -246,6 +255,7 @@ def create_app(settings: Settings | None = None, reader: Reader | None = None,
     @app.exception_handler(SolanaError)
     @app.exception_handler(statement.StatementError)
     @app.exception_handler(receipt.ReceiptError)
+    @app.exception_handler(signed.SignedError)
     @app.exception_handler(PriceUnavailable)
     async def friendly(_request: Request, exc: Exception):
         return JSONResponse({'error': str(exc)}, 503 if isinstance(exc, PriceServiceBusy) else 422)
@@ -341,7 +351,7 @@ def create_app(settings: Settings | None = None, reader: Reader | None = None,
         try:
             return statement.build(reader, prices, wallet=body.wallet, first=body.first, last=body.last,
                                    currency=body.currency, name=body.name,
-                                   selected=[item.model_dump() for item in body.selected])
+                                   selected=[item.model_dump(exclude_none=True) for item in body.selected])
         finally:
             slots.release()
 
@@ -353,6 +363,27 @@ def create_app(settings: Settings | None = None, reader: Reader | None = None,
             return busy()
         try:
             return receipt.build(reader, prices, signature, wallet=wallet.strip(), currency=currency)
+        finally:
+            slots.release()
+
+    @app.post('/api/receipt/claim')
+    def receipt_claim(body: ClaimIn):
+        """The details to sign for one payment, and the exact text the wallet will show."""
+        if not slots.acquire(blocking=False):
+            return busy()
+        try:
+            return signed.claim_for(reader, body.signature, to=body.to, asset=body.asset, invoice=body.invoice,
+                                    purpose=body.purpose)
+        finally:
+            slots.release()
+
+    @app.post('/api/receipt/check')
+    def receipt_check(document: dict[str, Any]):
+        """Check a signed receipt from its link. Nothing in it is saved."""
+        if not slots.acquire(blocking=False):
+            return busy()
+        try:
+            return signed.check(reader, document)
         finally:
             slots.release()
 

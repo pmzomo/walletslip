@@ -1,0 +1,564 @@
+{
+ "made_with": "python qrcode 8.2",
+ "cases": [
+  {
+   "text": "HELLO",
+   "level": "L",
+   "version": 1,
+   "mask": 0,
+   "size": 21,
+   "sha256": "d51e6b3d78d8b096ca2040e60a6b738e6d61f498c4cb0c3b63f035650114d050"
+  },
+  {
+   "text": "HELLO",
+   "level": "L",
+   "version": 1,
+   "mask": 1,
+   "size": 21,
+   "sha256": "6bdb0c133f4a48a39dc36f36e3170608dc71a5c6f58379fa0c82078989995960"
+  },
+  {
+   "text": "HELLO",
+   "level": "L",
+   "version": 1,
+   "mask": 2,
+   "size": 21,
+   "sha256": "87e2caeb45edd087fd05ee4f6c8290d54a96e7921ad2ac9754a7f82cb323d17c"
+  },
+  {
+   "text": "HELLO",
+   "level": "L",
+   "version": 1,
+   "mask": 3,
+   "size": 21,
+   "sha256": "eea957f1f35505469c36db756d585873cce95b7b13c387f5fcac468dfa9e40d7"
+  },
+  {
+   "text": "HELLO",
+   "level": "L",
+   "version": 1,
+   "mask": 4,
+   "size": 21,
+   "sha256": "554fa99a9aef3a2871ba7c7c80b885d71ec4789b3fece69ed099b0aa3c4009f4"
+  },
+  {
+   "text": "HELLO",
+   "level": "L",
+   "version": 1,
+   "mask": 5,
+   "size": 21,
+   "sha256": "d888b286e994dfe6112c483d4e521b7ab3e9e1a3ac201412456898d3d7498602"
+  },
+  {
+   "text": "HELLO",
+   "level": "L",
+   "version": 1,
+   "mask": 6,
+   "size": 21,
+   "sha256": "9e0849ae101cdab2bd4b166b1db714e8952efbd59a0961e9eeaea62c3ecb462e"
+  },
+  {
+   "text": "HELLO",
+   "level": "L",
+   "version": 1,
+   "mask": 7,
+   "size": 21,
+   "sha256": "0531aee8d5d6759db4fc738c003f84cdb6fb19d5637c960707f8e722dc94c851"
+  },
+  {
+   "text": "HELLO",
+   "level": "M",
+   "version": 1,
+   "mask": 0,
+   "size": 21,
+   "sha256": "b664c5ebcc2451fb6630e63f516abd72b3cdfbf16b9ceb0d92d226f6a6d0cde0",
+   "rows": [
+    "111111100111001111111",
+    "100000101011001000001",
+    "101110100010001011101",
+    "101110100011001011101",
+    "101110101010101011101",
+    "100000100110101000001",
+    "111111101010101111111",
+    "000000000101100000000",
+    "101010100101000010010",
+    "101010000110001000010",
+    "000001100110100011111",
+    "101011010110001000010",
+    "011001110110101010100",
+    "000000001011010100110",
+    "111111100001011100111",
+    "100000100011110110000",
+    "101110101011011100111",
+    "101110100100001100110",
+    "101110101010100010101",
+    "100000100110001010010",
+    "111111101010101100111"
+   ]
+  },
+  {
+   "text": "HELLO",
+   "level": "M",
+   "version": 1,
+   "mask": 1,
+   "size": 21,
+   "sha256": "aac7b8561561aa9ae4f5c8a20a12321e0a1ad77028376a765f63e49f263c210b"
+  },
+  {
+   "text": "HELLO",
+   "level": "M",
+   "version": 1,
+   "mask": 2,
+   "size": 21,
+   "sha256": "1fff7fd781f0f59edd796e0f79b20d68de6ecef41b47571460c4bbfbac1afe97"
+  },
+  {
+   "text": "HELLO",
+   "level": "M",
+   "version": 1,
+   "mask": 3,
+   "size": 21,
+   "sha256": "71bc9ab3ffcaa0d281e4873d98c839634768a360dd4020111d405a3c41752367"
+  },
+  {
+   "text": "HELLO",
+   "level": "M",
+   "version": 1,
+   "mask": 4,
+   "size": 21,
+   "sha256": "c346c75add5698735afe3f7eb4f3e6c57ccefd9563f45f65c6d76aa518fb6f91"
+  },
+  {
+   "text": "HELLO",
+   "level": "M",
+   "version": 1,
+   "mask": 5,
+   "size": 21,
+   "sha256": "ba746fc2cc99bfbc1a9f7ce2b807778e4e5bc573e306afe3e0e27d323ff0b83b"
+  },
+  {
+   "text": "HELLO",
+   "level": "M",
+   "version": 1,
+   "mask": 6,
+   "size": 21,
+   "sha256": "533270fea1ec92a09839f69ab35d0555d27dff9a8d05ad876b51cd5805cd8a62"
+  },
+  {
+   "text": "HELLO",
+   "level": "M",
+   "version": 1,
+   "mask": 7,
+   "size": 21,
+   "sha256": "c59a8159c247ab477a18292aa2f9bfbe4775ec9af09bc6556d3824289c8360e9"
+  },
+  {
+   "text": "HELLO",
+   "level": "Q",
+   "version": 1,
+   "mask": 0,
+   "size": 21,
+   "sha256": "ac8bacd93e1a33b2c4374ba42edb3d4e3726ce0bca54ad528cb09cb6478640d3"
+  },
+  {
+   "text": "HELLO",
+   "level": "Q",
+   "version": 1,
+   "mask": 1,
+   "size": 21,
+   "sha256": "e112a4cc1b057816eeda49700fc4c1268e11951b493a69341e44e01bb6408ba0"
+  },
+  {
+   "text": "HELLO",
+   "level": "Q",
+   "version": 1,
+   "mask": 2,
+   "size": 21,
+   "sha256": "2e2b848ee1ea004044e2328c0cd24a405d3cd111fd123fb83225c4c5e3572338"
+  },
+  {
+   "text": "HELLO",
+   "level": "Q",
+   "version": 1,
+   "mask": 3,
+   "size": 21,
+   "sha256": "9190f2095c0ad806ff90b423048be42db019f52b67768712dbe3499001e9b209"
+  },
+  {
+   "text": "HELLO",
+   "level": "Q",
+   "version": 1,
+   "mask": 4,
+   "size": 21,
+   "sha256": "30ee0f5998ddc4eb8a71766eac9217f56b226fd41f305f03f70ae2f4e5e394a9"
+  },
+  {
+   "text": "HELLO",
+   "level": "Q",
+   "version": 1,
+   "mask": 5,
+   "size": 21,
+   "sha256": "34c8f79cfb9cc4da5ee12be55c6145f7656512bdbd38e5e00a35896d3e97156e"
+  },
+  {
+   "text": "HELLO",
+   "level": "Q",
+   "version": 1,
+   "mask": 6,
+   "size": 21,
+   "sha256": "d700a41c93abcc673ba20de16d595d7db3caa7f57de4914f113548da2780b6a2"
+  },
+  {
+   "text": "HELLO",
+   "level": "Q",
+   "version": 1,
+   "mask": 7,
+   "size": 21,
+   "sha256": "c8d64ff6347aaaa25c32faaf03b7d81ece5d778f066d59850328a4dd9406c5d8"
+  },
+  {
+   "text": "HELLO",
+   "level": "H",
+   "version": 1,
+   "mask": 0,
+   "size": 21,
+   "sha256": "25e522979beeb9163bfa3089b85bc3dcd31de3412c73bd5bd33855514cbcd279"
+  },
+  {
+   "text": "HELLO",
+   "level": "H",
+   "version": 1,
+   "mask": 1,
+   "size": 21,
+   "sha256": "20145244cc491b940daa8adaece2b88bd8d54edc5e67dd45fa17cf2b0f77fdc7"
+  },
+  {
+   "text": "HELLO",
+   "level": "H",
+   "version": 1,
+   "mask": 2,
+   "size": 21,
+   "sha256": "a313e76650ad97ff1b0a7599efacb83c34a63881edfd91349de70a1dba9d52f4"
+  },
+  {
+   "text": "HELLO",
+   "level": "H",
+   "version": 1,
+   "mask": 3,
+   "size": 21,
+   "sha256": "38af38cb462ce7d0c0cd8c819b2fca12a85414441751643c0a21f73bf68ac9e3"
+  },
+  {
+   "text": "HELLO",
+   "level": "H",
+   "version": 1,
+   "mask": 4,
+   "size": 21,
+   "sha256": "bf5188b5d40a4f1b7ae736874acaaae30a05ac59108e3423be980a42cb9ff40e"
+  },
+  {
+   "text": "HELLO",
+   "level": "H",
+   "version": 1,
+   "mask": 5,
+   "size": 21,
+   "sha256": "4feb4264ca103075bdebff998f626ff86ac19866ffececd72503de164e5605d0"
+  },
+  {
+   "text": "HELLO",
+   "level": "H",
+   "version": 1,
+   "mask": 6,
+   "size": 21,
+   "sha256": "25d4fdf73ed841dc6a8fda2de7a952983a0062c9ba39c7a664b1381193f35784"
+  },
+  {
+   "text": "HELLO",
+   "level": "H",
+   "version": 1,
+   "mask": 7,
+   "size": 21,
+   "sha256": "53d3e90b9aad9db8bfbeea85fa18aaafd8bd4858d237634e81e84f50000534f0"
+  },
+  {
+   "text": "Habari, dunia: ñ é 漢字 ✓",
+   "level": "M",
+   "version": 3,
+   "mask": 0,
+   "size": 29,
+   "sha256": "31e57ae9149c9181c2869ffa29eec409a649c6d420cfdae2fa4749b4ce69d0b5"
+  },
+  {
+   "text": "Habari, dunia: ñ é 漢字 ✓",
+   "level": "M",
+   "version": 3,
+   "mask": 1,
+   "size": 29,
+   "sha256": "81b6202e1d0485eed445e0c50865d6b2c58a7a837ecdc85d6c7e7c14a7cfa54a"
+  },
+  {
+   "text": "Habari, dunia: ñ é 漢字 ✓",
+   "level": "M",
+   "version": 3,
+   "mask": 2,
+   "size": 29,
+   "sha256": "c113a95251f735fef8591745d9c87f4d1efa16adcd49baf6f5ea6437f9e7ee32"
+  },
+  {
+   "text": "Habari, dunia: ñ é 漢字 ✓",
+   "level": "M",
+   "version": 3,
+   "mask": 3,
+   "size": 29,
+   "sha256": "dbc0960d7942d0a2ad35dfa1d0c02075f314d943db69edc71bde9898f3558ba7"
+  },
+  {
+   "text": "Habari, dunia: ñ é 漢字 ✓",
+   "level": "M",
+   "version": 3,
+   "mask": 4,
+   "size": 29,
+   "sha256": "3824504ad5da21ee0734ae8a0372b34fffadd4d873e2df4f421d7f4ea12bec6f"
+  },
+  {
+   "text": "Habari, dunia: ñ é 漢字 ✓",
+   "level": "M",
+   "version": 3,
+   "mask": 5,
+   "size": 29,
+   "sha256": "3c99acded05f37eb89d90826f9e00b22f0d677ee9da6d19007674df7a7bf3fbd"
+  },
+  {
+   "text": "Habari, dunia: ñ é 漢字 ✓",
+   "level": "M",
+   "version": 3,
+   "mask": 6,
+   "size": 29,
+   "sha256": "87a198ef0e6030a1b3895760d09d7d2a01199a6ed70da22e1aa8b5c679193e2b"
+  },
+  {
+   "text": "Habari, dunia: ñ é 漢字 ✓",
+   "level": "M",
+   "version": 3,
+   "mask": 7,
+   "size": 29,
+   "sha256": "7756c912abee7f8eb78e1ae7dacfdf4517e6a3e380108dbd635731f15baa0307"
+  },
+  {
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "level": "M",
+   "version": 8,
+   "mask": 0,
+   "size": 49,
+   "sha256": "d04ffb513988abbe9860d07516694904bfb77e2ae758f942adbcc1de92a38c6c"
+  },
+  {
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "level": "M",
+   "version": 8,
+   "mask": 1,
+   "size": 49,
+   "sha256": "2f235dfb22f0ec6719d606ce859c57d319aca7eaf2b6ede026661eaf4f898790"
+  },
+  {
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "level": "M",
+   "version": 8,
+   "mask": 2,
+   "size": 49,
+   "sha256": "9782fa7f0642d3e6b22295c01fc9e2fe9a0f19d22af2cf7b3964dcb6a932e44e"
+  },
+  {
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "level": "M",
+   "version": 8,
+   "mask": 3,
+   "size": 49,
+   "sha256": "dd8bc6552402d546eac3223a890a1c66065984e643b6ecb8bc59a5859e4ae03b"
+  },
+  {
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "level": "M",
+   "version": 8,
+   "mask": 4,
+   "size": 49,
+   "sha256": "6ae0c5b8c35224583b9577e8c580e76318577a0a5c144eaec56548ca7a791dd4"
+  },
+  {
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "level": "M",
+   "version": 8,
+   "mask": 5,
+   "size": 49,
+   "sha256": "e17150c4a4f75f54d809a61e4855d3b4a7ddbe0426f02ef392806a7b5d1f779a"
+  },
+  {
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "level": "M",
+   "version": 8,
+   "mask": 6,
+   "size": 49,
+   "sha256": "75fb25cabde9039f5b030f40fb0ac2df799e59a76071ff2cb37405c16f1e34d0"
+  },
+  {
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "level": "M",
+   "version": 8,
+   "mask": 7,
+   "size": 49,
+   "sha256": "b768b07c6269a8395688a24e9baee645ccbe42bde97e2a34ef0c440783645e3a"
+  },
+  {
+   "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "level": "M",
+   "version": 13,
+   "mask": 0,
+   "size": 69,
+   "sha256": "03b399de36fdd852a99bec70f2e545494e0a55714cdddba34844a3d4e22bb314"
+  },
+  {
+   "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "level": "M",
+   "version": 13,
+   "mask": 1,
+   "size": 69,
+   "sha256": "bba5be6f30ab04e281d722344192271af489dd93f9a4ee2279026545d66a15e8"
+  },
+  {
+   "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "level": "M",
+   "version": 13,
+   "mask": 2,
+   "size": 69,
+   "sha256": "824b95816545595a8413cda7a93f79069f8803acd0149d8d71c20733727f9239"
+  },
+  {
+   "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "level": "M",
+   "version": 13,
+   "mask": 3,
+   "size": 69,
+   "sha256": "cc741856f930c447a6e16df456f9c523b47a399b9cbe8884cb4c0b7ff0ccaaeb"
+  },
+  {
+   "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "level": "M",
+   "version": 13,
+   "mask": 4,
+   "size": 69,
+   "sha256": "6055da93ebdf7dda17d7d7f1592d504b76c7d2907ff3002bb5b00dd118490804"
+  },
+  {
+   "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "level": "M",
+   "version": 13,
+   "mask": 5,
+   "size": 69,
+   "sha256": "b6eb0b534da1406dfc7ae56ee26f899ba7f32fc4be2603aa1e6aa37568fc45a2"
+  },
+  {
+   "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "level": "M",
+   "version": 13,
+   "mask": 6,
+   "size": 69,
+   "sha256": "697bc8e1734538ba9393536a9344e166f1ce9bd8043846fe8ad19823fcb8cca9"
+  },
+  {
+   "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "level": "M",
+   "version": 13,
+   "mask": 7,
+   "size": 69,
+   "sha256": "d1f7b06b94db487ee05bafa9c7c7527779e7f3bb995b12d59bf9067fdb1c46b1"
+  },
+  {
+   "text": "https://wslip.sayaricyber.co.ke/receipt/5h3iWmPvmKqLQzAj7wQxnN8BWmaJmTCs2Bh1nyCWBMwLvUuX9UnW4Ccsr8hXGfJu4FEkL3Hm4y3ojDxjR2oDA4hT#for=8FZgFJ1YbK8vxk9sDThvrSfxTbcDwRSK1wQXsKVyBNtR&from=CHEtKmh3D9ATSx5ofxq2VpWSStP6x4ryYdiFjPTrLtHB&amount=250.5&asset=USDC&invoice=INV-2026-014&purpose=Website+design%2C+November&rs=4kTqZ6nFpD1HcxsaXN7V9tJb3U4hwKvWtGUM6oPxS2NqLcYfRBzaQ8rjeEgMy1DdiVA5omTu3sHkwXbKpGnZ9e2cLvF7J&ps=2mYc9hTx4PqKbNsWz1V8dR3uLgF6jEoA7iXk5HyCtMvQnS9wBf2ZrDpU4aGeJ1hT6cKxW8oN3yLmVq5sRbEzP7",
+   "level": "M",
+   "version": 17,
+   "mask": 0,
+   "size": 85,
+   "sha256": "e579036fb4d0881e3d7fa059c5987a87bf548d88cacb3a55d960a7fe0dab8be1"
+  },
+  {
+   "text": "https://wslip.sayaricyber.co.ke/receipt/5h3iWmPvmKqLQzAj7wQxnN8BWmaJmTCs2Bh1nyCWBMwLvUuX9UnW4Ccsr8hXGfJu4FEkL3Hm4y3ojDxjR2oDA4hT#for=8FZgFJ1YbK8vxk9sDThvrSfxTbcDwRSK1wQXsKVyBNtR&from=CHEtKmh3D9ATSx5ofxq2VpWSStP6x4ryYdiFjPTrLtHB&amount=250.5&asset=USDC&invoice=INV-2026-014&purpose=Website+design%2C+November&rs=4kTqZ6nFpD1HcxsaXN7V9tJb3U4hwKvWtGUM6oPxS2NqLcYfRBzaQ8rjeEgMy1DdiVA5omTu3sHkwXbKpGnZ9e2cLvF7J&ps=2mYc9hTx4PqKbNsWz1V8dR3uLgF6jEoA7iXk5HyCtMvQnS9wBf2ZrDpU4aGeJ1hT6cKxW8oN3yLmVq5sRbEzP7",
+   "level": "M",
+   "version": 17,
+   "mask": 1,
+   "size": 85,
+   "sha256": "009044f20ea9fcbf17a3ebe230ec48b97aed303ef639c14f2de0bedcfad2aa9a"
+  },
+  {
+   "text": "https://wslip.sayaricyber.co.ke/receipt/5h3iWmPvmKqLQzAj7wQxnN8BWmaJmTCs2Bh1nyCWBMwLvUuX9UnW4Ccsr8hXGfJu4FEkL3Hm4y3ojDxjR2oDA4hT#for=8FZgFJ1YbK8vxk9sDThvrSfxTbcDwRSK1wQXsKVyBNtR&from=CHEtKmh3D9ATSx5ofxq2VpWSStP6x4ryYdiFjPTrLtHB&amount=250.5&asset=USDC&invoice=INV-2026-014&purpose=Website+design%2C+November&rs=4kTqZ6nFpD1HcxsaXN7V9tJb3U4hwKvWtGUM6oPxS2NqLcYfRBzaQ8rjeEgMy1DdiVA5omTu3sHkwXbKpGnZ9e2cLvF7J&ps=2mYc9hTx4PqKbNsWz1V8dR3uLgF6jEoA7iXk5HyCtMvQnS9wBf2ZrDpU4aGeJ1hT6cKxW8oN3yLmVq5sRbEzP7",
+   "level": "M",
+   "version": 17,
+   "mask": 2,
+   "size": 85,
+   "sha256": "36533e1344183bb63c9ecf90cad4511a9e89082bc812b52c724660dde76654c6"
+  },
+  {
+   "text": "https://wslip.sayaricyber.co.ke/receipt/5h3iWmPvmKqLQzAj7wQxnN8BWmaJmTCs2Bh1nyCWBMwLvUuX9UnW4Ccsr8hXGfJu4FEkL3Hm4y3ojDxjR2oDA4hT#for=8FZgFJ1YbK8vxk9sDThvrSfxTbcDwRSK1wQXsKVyBNtR&from=CHEtKmh3D9ATSx5ofxq2VpWSStP6x4ryYdiFjPTrLtHB&amount=250.5&asset=USDC&invoice=INV-2026-014&purpose=Website+design%2C+November&rs=4kTqZ6nFpD1HcxsaXN7V9tJb3U4hwKvWtGUM6oPxS2NqLcYfRBzaQ8rjeEgMy1DdiVA5omTu3sHkwXbKpGnZ9e2cLvF7J&ps=2mYc9hTx4PqKbNsWz1V8dR3uLgF6jEoA7iXk5HyCtMvQnS9wBf2ZrDpU4aGeJ1hT6cKxW8oN3yLmVq5sRbEzP7",
+   "level": "M",
+   "version": 17,
+   "mask": 3,
+   "size": 85,
+   "sha256": "2d900dee9048cb6cce2be9c00f5233e8a9d1eec5927e17b9c1255e9ac0141e53"
+  },
+  {
+   "text": "https://wslip.sayaricyber.co.ke/receipt/5h3iWmPvmKqLQzAj7wQxnN8BWmaJmTCs2Bh1nyCWBMwLvUuX9UnW4Ccsr8hXGfJu4FEkL3Hm4y3ojDxjR2oDA4hT#for=8FZgFJ1YbK8vxk9sDThvrSfxTbcDwRSK1wQXsKVyBNtR&from=CHEtKmh3D9ATSx5ofxq2VpWSStP6x4ryYdiFjPTrLtHB&amount=250.5&asset=USDC&invoice=INV-2026-014&purpose=Website+design%2C+November&rs=4kTqZ6nFpD1HcxsaXN7V9tJb3U4hwKvWtGUM6oPxS2NqLcYfRBzaQ8rjeEgMy1DdiVA5omTu3sHkwXbKpGnZ9e2cLvF7J&ps=2mYc9hTx4PqKbNsWz1V8dR3uLgF6jEoA7iXk5HyCtMvQnS9wBf2ZrDpU4aGeJ1hT6cKxW8oN3yLmVq5sRbEzP7",
+   "level": "M",
+   "version": 17,
+   "mask": 4,
+   "size": 85,
+   "sha256": "d2983017bd6d9c552c3a33c3eb90a054670915b28eba7d0192570baa96c4aef5"
+  },
+  {
+   "text": "https://wslip.sayaricyber.co.ke/receipt/5h3iWmPvmKqLQzAj7wQxnN8BWmaJmTCs2Bh1nyCWBMwLvUuX9UnW4Ccsr8hXGfJu4FEkL3Hm4y3ojDxjR2oDA4hT#for=8FZgFJ1YbK8vxk9sDThvrSfxTbcDwRSK1wQXsKVyBNtR&from=CHEtKmh3D9ATSx5ofxq2VpWSStP6x4ryYdiFjPTrLtHB&amount=250.5&asset=USDC&invoice=INV-2026-014&purpose=Website+design%2C+November&rs=4kTqZ6nFpD1HcxsaXN7V9tJb3U4hwKvWtGUM6oPxS2NqLcYfRBzaQ8rjeEgMy1DdiVA5omTu3sHkwXbKpGnZ9e2cLvF7J&ps=2mYc9hTx4PqKbNsWz1V8dR3uLgF6jEoA7iXk5HyCtMvQnS9wBf2ZrDpU4aGeJ1hT6cKxW8oN3yLmVq5sRbEzP7",
+   "level": "M",
+   "version": 17,
+   "mask": 5,
+   "size": 85,
+   "sha256": "0fc442747dfeaed0aed683559f4e0f75ecd91181ed3cab36c296668e9c5dfe76"
+  },
+  {
+   "text": "https://wslip.sayaricyber.co.ke/receipt/5h3iWmPvmKqLQzAj7wQxnN8BWmaJmTCs2Bh1nyCWBMwLvUuX9UnW4Ccsr8hXGfJu4FEkL3Hm4y3ojDxjR2oDA4hT#for=8FZgFJ1YbK8vxk9sDThvrSfxTbcDwRSK1wQXsKVyBNtR&from=CHEtKmh3D9ATSx5ofxq2VpWSStP6x4ryYdiFjPTrLtHB&amount=250.5&asset=USDC&invoice=INV-2026-014&purpose=Website+design%2C+November&rs=4kTqZ6nFpD1HcxsaXN7V9tJb3U4hwKvWtGUM6oPxS2NqLcYfRBzaQ8rjeEgMy1DdiVA5omTu3sHkwXbKpGnZ9e2cLvF7J&ps=2mYc9hTx4PqKbNsWz1V8dR3uLgF6jEoA7iXk5HyCtMvQnS9wBf2ZrDpU4aGeJ1hT6cKxW8oN3yLmVq5sRbEzP7",
+   "level": "M",
+   "version": 17,
+   "mask": 6,
+   "size": 85,
+   "sha256": "1ac0773e5a1b4e2be34bd2b6daeff891d687ab273ba70c8fe646d27a89f6fcf6"
+  },
+  {
+   "text": "https://wslip.sayaricyber.co.ke/receipt/5h3iWmPvmKqLQzAj7wQxnN8BWmaJmTCs2Bh1nyCWBMwLvUuX9UnW4Ccsr8hXGfJu4FEkL3Hm4y3ojDxjR2oDA4hT#for=8FZgFJ1YbK8vxk9sDThvrSfxTbcDwRSK1wQXsKVyBNtR&from=CHEtKmh3D9ATSx5ofxq2VpWSStP6x4ryYdiFjPTrLtHB&amount=250.5&asset=USDC&invoice=INV-2026-014&purpose=Website+design%2C+November&rs=4kTqZ6nFpD1HcxsaXN7V9tJb3U4hwKvWtGUM6oPxS2NqLcYfRBzaQ8rjeEgMy1DdiVA5omTu3sHkwXbKpGnZ9e2cLvF7J&ps=2mYc9hTx4PqKbNsWz1V8dR3uLgF6jEoA7iXk5HyCtMvQnS9wBf2ZrDpU4aGeJ1hT6cKxW8oN3yLmVq5sRbEzP7",
+   "level": "M",
+   "version": 17,
+   "mask": 7,
+   "size": 85,
+   "sha256": "56abdd40a96eaa3fe7dd0fd59fb91e39b751145171c22cd314aad653f6ea6a35"
+  },
+  {
+   "text": "https://wslip.sayaricyber.co.ke/receipt/5h3iWmPvmKqLQzAj7wQxnN8BWmaJmTCs2Bh1nyCWBMwLvUuX9UnW4Ccsr8hXGfJu4FEkL3Hm4y3ojDxjR2oDA4hT#for=8FZgFJ1YbK8vxk9sDThvrSfxTbcDwRSK1wQXsKVyBNtR&from=CHEtKmh3D9ATSx5ofxq2VpWSStP6x4ryYdiFjPTrLtHB&amount=250.5&asset=USDC&invoice=INV-2026-014&purpose=Website+design%2C+November&rs=4kTqZ6nFpD1HcxsaXN7V9tJb3U4hwKvWtGUM6oPxS2NqLcYfRBzaQ8rjeEgMy1DdiVA5omTu3sHkwXbKpGnZ9e2cLvF7J&ps=2mYc9hTx4PqKbNsWz1V8dR3uLgF6jEoA7iXk5HyCtMvQnS9wBf2ZrDpU4aGeJ1hT6cKxW8oN3yLmVq5sRbEzP7",
+   "level": "L",
+   "version": 15,
+   "mask": 3,
+   "size": 77,
+   "sha256": "7bbef363e626e38ec016ef473b75bd820d705a787bb16c4465c5cf2b0f2754fd"
+  },
+  {
+   "text": "https://wslip.sayaricyber.co.ke/receipt/5h3iWmPvmKqLQzAj7wQxnN8BWmaJmTCs2Bh1nyCWBMwLvUuX9UnW4Ccsr8hXGfJu4FEkL3Hm4y3ojDxjR2oDA4hT#for=8FZgFJ1YbK8vxk9sDThvrSfxTbcDwRSK1wQXsKVyBNtR&from=CHEtKmh3D9ATSx5ofxq2VpWSStP6x4ryYdiFjPTrLtHB&amount=250.5&asset=USDC&invoice=INV-2026-014&purpose=Website+design%2C+November&rs=4kTqZ6nFpD1HcxsaXN7V9tJb3U4hwKvWtGUM6oPxS2NqLcYfRBzaQ8rjeEgMy1DdiVA5omTu3sHkwXbKpGnZ9e2cLvF7J&ps=2mYc9hTx4PqKbNsWz1V8dR3uLgF6jEoA7iXk5HyCtMvQnS9wBf2ZrDpU4aGeJ1hT6cKxW8oN3yLmVq5sRbEzP7",
+   "level": "L",
+   "version": 15,
+   "mask": 6,
+   "size": 77,
+   "sha256": "ea2439678130de0e3a0e812bc053e450f24498628f695bb56dd31ecc6e776684"
+  },
+  {
+   "text": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+   "level": "M",
+   "version": 40,
+   "mask": 5,
+   "size": 177,
+   "sha256": "ea287b7012dc5b52f9dc466f88ca8f6f71b02081bce98e68fb9d6090ba52a119"
+  }
+ ]
+}

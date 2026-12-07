@@ -22,6 +22,7 @@ from typing import Any
 
 from solders.signature import Signature
 
+from . import signed
 from .assets import BY_MINT, CURRENCIES, SOL
 from .fx import Valuer
 from .prices import PriceUnavailable
@@ -255,6 +256,7 @@ def build(reader: Reader, prices: Valuer, signature: str, *, wallet: str = '', c
             story = {'difference': money_text(taken - given)}
             if given:
                 story['share'] = str(((taken - given) / given * 100).quantize(Decimal('0.01'), ROUND_HALF_UP))
+    signing, unsigned = _signing(tx, kind, story)
     fee = assets.value(SOL_KEY, moved.fee)
     parties = [{'owner': owner,
                 'changes': [{'asset': key, 'amount': plain(_amount(change, assets.info[key]['decimals']))}
@@ -271,7 +273,25 @@ def build(reader: Reader, prices: Valuer, signature: str, *, wallet: str = '', c
         'assets': {key: {name: info[name] for name in ('symbol', 'name', 'listed', 'mint')}
                    for key, info in assets.info.items()},
         'source': 'CoinGecko and the Central Bank of Kenya' if currency == 'kes' else 'CoinGecko',
+        'signing': signing, 'signing_problem': unsigned,
     }
+
+
+def _signing(tx: dict[str, Any], kind: str, story: dict[str, Any]) -> tuple[dict[str, str] | None, str]:
+    """Who can sign this receipt, and what they sign, or why it cannot be signed."""
+    if kind == 'failed':
+        return None, 'This transaction failed, so nothing was paid.'
+    if kind not in ('sent', 'received'):
+        return None, 'Signed receipts are for simple payments: one wallet paying another.'
+    if len(story['from']) != 1 or len(story['to']) != 1:
+        return None, 'A signed receipt is for one payer and one receiver. This transaction had more.'
+    try:
+        parts = signed.signable(tx, story['to'][0], story['asset'])
+    except signed.SignedError as exc:
+        return None, str(exc)
+    if parts['from'] != story['from'][0]:  # two ways of reading the same payment disagree, so do not offer it
+        return None, 'We could not tell which wallet paid it, so it cannot have a signed receipt.'
+    return parts, ''
 
 
 __all__ = ['NOT_FOUND', 'ReceiptError', 'SolanaError', 'build', 'money_text', 'movements', 'signature_from']
