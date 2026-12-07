@@ -6,6 +6,12 @@ import { group, signedBy, signedFrom, when } from './common.js';
 export const RECEIPT_WAIT = 60_000;   // milliseconds to wait for WalletSlip to check one receipt
 export const BATCH_WAIT = 180_000;    // and for all the receipts pasted at once
 
+// The links in what was pasted, one for each word. Every one is kept: a paste is never cut short, because a receipt
+// after the cut would be missed while the statement went ahead. checkLines' time limit bounds the work instead.
+export function linksIn(text) {
+  return String(text).split(/\s+/).filter(Boolean);
+}
+
 export function receiptWords(receipt) {
   return `Signed receipt: ${receipt.invoice ? `invoice ${receipt.invoice}, ` : ''}for "${receipt.purpose}", signed `
     + `by ${signedBy(receipt.signatures)}.`;

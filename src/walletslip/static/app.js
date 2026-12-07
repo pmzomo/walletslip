@@ -1,7 +1,7 @@
 import { $, bankSource, cents, explorer, fromCents, group, h, money, post, postJson, receiptLink, renderStatement, senders,
   short, shortPrice, showAlert, signedBy, signedLink, when, workingPrice } from './common.js';
 import { checkLink } from './link.js';
-import { RECEIPT_WAIT, checkLines, cursorOf, receiptWords, restoreCursor } from './receipts.js';
+import { RECEIPT_WAIT, checkLines, cursorOf, linksIn, receiptWords, restoreCursor } from './receipts.js';
 import { connectWallet, hasWallet, signAs, signMessage, walletAppLinks } from './wallet.js';
 
 let options = null;
@@ -199,7 +199,7 @@ async function checkReceipts(turn) {
   fromReceipts.clear();
   attached.clear();
   linkFor.clear();
-  const lines = $('#receipts').value.split(/\s+/).filter(Boolean).slice(0, 200);
+  const lines = linksIn($('#receipts').value);
   const show = (results) => $('#receipts-found').replaceChildren(...results.map(([kind, text]) => h('li', { class: kind },
     text)));
   show(lines.map(() => ['wait', 'Checking this receipt…']));  // first, so nothing from the last check is left showing
@@ -298,7 +298,7 @@ async function copyLink(event, link) {
 // Put a receipt's link in the box, in place of the payment's earlier link, and check it like any pasted link.
 function putLink(id, link) {
   const earlier = linkFor.get(id);
-  const lines = $('#receipts').value.split(/\s+/).filter((line) => line && line !== earlier);
+  const lines = linksIn($('#receipts').value).filter((line) => line !== earlier);
   $('#receipts').value = [...lines, link].join('\n');
   $('#receipts-box').open = true;
   return readReceipts();

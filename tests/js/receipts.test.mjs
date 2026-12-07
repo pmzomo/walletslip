@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
 import { post, postJson, signedLink } from '../../src/walletslip/static/common.js';
-import { RECEIPT_WAIT, checkLines, cursorOf, matchReceipt, restoreCursor, verdict }
+import { RECEIPT_WAIT, checkLines, cursorOf, linksIn, matchReceipt, restoreCursor, verdict }
   from '../../src/walletslip/static/receipts.js';
 
 const ORIGIN = 'https://walletslip.example';
@@ -176,6 +176,29 @@ test('more receipts than the server checks in a minute get through when pasted a
   const second = await checkLines(lines, SCAN, server, () => true, () => {}, { known });
   assert.equal(second.unchecked, false);
   assert.equal(minute, 10);
+});
+
+test('a paste is never cut short: a valid receipt after 249 other links is still found', async () => {
+  const junk = Array.from({ length: 249 }, (_, n) => `junk-${n}`);
+  const pasted = [...junk, `  ${link()}  `].join(String.fromCharCode(10));  // one link a line, as pasted
+  const lines = linksIn(pasted);
+  assert.equal(lines.length, 250);
+  const done = await checkLines(lines, SCAN, async () => ({ overall: 'both' }), () => true);
+  assert.equal(done.results.length, 250);
+  assert.equal(done.results[249][0], 'pass');
+  assert.equal(done.attached.size, 1);
+  assert.equal(done.unchecked, false);
+});
+
+test('links the time limit does not reach are marked, and the statement waits for them', async () => {
+  let clock = 0;
+  const lines = Array.from({ length: 250 }, (_, n) => link({ purpose: `Invoice ${n}` }));
+  const slow = async () => { clock += 1_000; return { overall: 'both' }; };
+  const done = await checkLines(lines, SCAN, slow, () => true, () => {}, { budget: 180_000, now: () => clock });
+  const reached = done.results.filter(([kind]) => kind !== 'fail').length;
+  assert.equal(reached, 180);
+  assert.ok(done.results.slice(180).every(([kind, text]) => kind === 'fail' && /took more than 3 minutes/.test(text)));
+  assert.equal(done.unchecked, true);
 });
 
 // ------------------------------------------------------------------------------------- the requests
