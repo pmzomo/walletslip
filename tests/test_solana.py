@@ -1,4 +1,6 @@
 """Reading payments: nothing may be missed, and nothing may make income look bigger than it was."""
+import threading
+
 import pytest
 from chainkit.constants import TOKEN_2022_PROGRAM, TOKEN_PROGRAM
 from chainkit.rpc import RpcError
@@ -254,17 +256,28 @@ def test_final_transactions_are_cached_and_missing_ones_are_not(reader, rpc):
 
 
 def test_stopping_early_stops_reading(reader, rpc):
+    """The fake server answers at once, so without a hold the four workers could read all 40 before the stop. Reads
+    after the first four wait until the visitor has left, as slow network reads would."""
     wallet = address()
     for n in range(40):
         rpc.pay(wallet, 'USDC', 5, DAY + n)
+    left = threading.Event()
+    real = rpc.transaction
+
+    def slow(signature, commitment='finalized'):
+        if rpc.reads >= 4:
+            left.wait(5)
+        return real(signature, commitment)
 
     def stop(step, done, total):
         if done == 3:
+            left.set()
             raise SolanaError('stopped')
 
+    rpc.transaction = slow
     with pytest.raises(SolanaError, match='stopped'):
         reader.scan(wallet, START, END, frozenset(), stop)
-    assert rpc.reads < 40
+    assert rpc.reads <= 8  # the four read before the stop, and at most one more for each worker
 
 
 @pytest.mark.parametrize('text', ['', 'hello', '0x742d35Cc6634C0532925a3b844Bc454e4438f44e', 'l' * 40, None, 5])
