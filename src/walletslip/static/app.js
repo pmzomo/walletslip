@@ -1,7 +1,7 @@
-import { $, bankSource, cents, explorer, fromCents, group, h, money, post, receiptLink, renderStatement, senders,
-  shortPrice, showAlert, signedBy, signedFrom, when, workingPrice } from './common.js';
+import { $, bankSource, cents, explorer, fromCents, group, h, money, post, receiptLink, renderStatement, senders, short,
+  shortPrice, showAlert, signedBy, signedFrom, signedLink, when, workingPrice } from './common.js';
 import { checkLink } from './link.js';
-import { connectWallet, hasWallet, signMessage, walletAppLinks } from './wallet.js';
+import { connectWallet, hasWallet, signAs, signMessage, walletAppLinks } from './wallet.js';
 
 let options = null;
 let scan = null;        // the last scan's results
@@ -12,6 +12,9 @@ const attached = new Map();  // payment id -> a signed receipt for it: { from, i
 const fromReceipts = new Set();  // payments selected only because a signed receipt was pasted for them
 let reading = 0;       // which paste of receipt links is being checked; an older check's answer is dropped
 let checking = null;   // the check of the pasted receipts, while it runs
+const linkFor = new Map();  // payment id -> the link its attached receipt came from
+const drafts = new Map();   // payment id -> { invoice, purpose } typed into its receipt form so far
+let signing = null;         // the payment whose receipt form is open
 
 const day = (date) => date.toISOString().slice(0, 10);
 
@@ -34,6 +37,9 @@ function restart() {
   picked.clear();
   attached.clear();
   fromReceipts.clear();
+  linkFor.clear();
+  drafts.clear();
+  signing = null;
   reading += 1;
   $('#receipts').value = '';
   $('#receipts-found').replaceChildren();
@@ -166,6 +172,7 @@ function row(payment) {
       payment.note && h('p', { class: 'warn' }, payment.note),
       payment.reason && h('p', { class: 'warn' }, payment.reason),
       attached.has(payment.id) ? h('p', { class: 'attached' }, `✓ ${receiptWords(attached.get(payment.id))}`) : null,
+      receiptPart(payment),
       label));
 }
 
@@ -218,6 +225,8 @@ async function checkReceipts(turn) {
   for (const id of fromReceipts) picked.delete(id);
   fromReceipts.clear();
   attached.clear();
+  linkFor.clear();
+  const lineOf = new Map();  // payment id -> the line its receipt came from
   const lines = $('#receipts').value.split(/\s+/).filter(Boolean).slice(0, 200);
   const results = lines.map(() => ['wait', 'Checking this receipt…']);
   const show = () => $('#receipts-found').replaceChildren(...results.map(([kind, text]) => h('li', { class: kind },
@@ -228,8 +237,6 @@ async function checkReceipts(turn) {
     const { problem, payment, found } = matchReceipt(line);
     if (problem) {
       results[i] = ['fail', problem];
-    } else if (attached.has(payment.id)) {
-      results[i] = ['fail', 'You already pasted a receipt for this payment. Only the first one is used.'];
     } else {
       let answer;
       try {
@@ -243,6 +250,11 @@ async function checkReceipts(turn) {
         results[i] = ['fail', wrong];
       } else {
         const { claim, signatures } = found;
+        if (lineOf.has(payment.id)) {
+          results[lineOf.get(payment.id)] = ['note', 'Replaced by a later link for the same payment.'];
+        }
+        lineOf.set(payment.id, i);
+        linkFor.set(payment.id, line.trim());
         attached.set(payment.id, { from: claim.from, invoice: claim.invoice, purpose: claim.purpose,
           signatures: { to: signatures.to || '', from: signatures.from || '' } });
         if (!picked.has(payment.id)) {
@@ -262,6 +274,120 @@ function readReceipts() {
   reading += 1;
   checking = checkReceipts(reading);
   return checking;
+}
+
+// ------------------------------------------------------------------------------------- making a receipt here
+// A payment that can have a signed receipt: one sender paid this wallet, and it has a price for the statement.
+const canSign = (payment) => !payment.reason && payment.senders.length === 1 && payment.value !== null;
+
+function receiptPart(payment) {
+  if (!canSign(payment)) return null;
+  const receipt = attached.get(payment.id);
+  if (receipt) return receipt.signatures.from ? null : payerPart(payment);
+  if (signing !== payment.id) {
+    return h('div', { class: 'buttons tight' }, h('button', { type: 'button', class: 'button quiet small',
+      onclick: () => { signing = payment.id; renderReview(); document.getElementById(formId(payment, 'purpose'))?.focus(); } },
+    'Create signed receipt'));
+  }
+  const draft = drafts.get(payment.id) || { invoice: '', purpose: '' };
+  const keep = (name) => (event) => drafts.set(payment.id, { ...draft, ...drafts.get(payment.id), [name]: event.target.value });
+  return h('form', { class: 'receipt-form', novalidate: true, onsubmit: (event) => signHere(event, payment) },
+    h('p', { class: 'hint' }, `A receipt for ${group(payment.amount)} ${payment.asset} from ${short(payment.senders[0])}`
+      + `, on ${when(payment.received_at)}. You sign what it was for with your wallet. Signing is free and cannot move `
+      + 'money. It shows that your wallet approved these details, not who you are, or that anything was delivered.'),
+    h('div', { class: 'field' }, h('label', { for: formId(payment, 'invoice') }, 'Invoice number (optional)'),
+      h('input', { id: formId(payment, 'invoice'), name: 'invoice', maxlength: 40, value: draft.invoice,
+        autocomplete: 'off', oninput: keep('invoice') })),
+    h('div', { class: 'field' }, h('label', { for: formId(payment, 'purpose') }, 'What it was for'),
+      h('input', { id: formId(payment, 'purpose'), name: 'purpose', maxlength: 120, value: draft.purpose,
+        autocomplete: 'off', placeholder: 'Such as: Website design, November', oninput: keep('purpose') })),
+    hasWallet() ? null : h('p', { class: 'warn' }, 'Signing needs a wallet app in this browser, such as Phantom or '
+      + 'Solflare. You can also open the payment\'s Receipt, sign it there, and paste its link below.'),
+    h('div', { class: 'buttons tight' }, h('button', { type: 'submit', class: 'button small' }, 'Sign with my wallet'),
+      h('button', { type: 'button', class: 'button quiet small', onclick: () => { signing = null; renderReview(); } },
+        'Cancel')));
+}
+
+function formId(payment, name) {
+  return `${name}-${payment.signature.slice(0, 16)}-${payment.asset}`;
+}
+
+function payerPart(payment) {
+  const link = linkFor.get(payment.id);
+  return h('div', { class: 'payer-part' },
+    h('p', { class: 'hint' }, `The payer, ${short(payment.senders[0])}, has not signed yet. Send them the link to sign `
+      + 'it too, then paste the link they send back below: it replaces this one. A receipt that only you signed still '
+      + 'goes in your statement.'),
+    h('div', { class: 'buttons tight' },
+      link ? h('button', { type: 'button', class: 'button quiet small', onclick: (event) => copyLink(event, link) },
+        'Copy the link for the payer') : null,
+      hasWallet() ? h('button', { type: 'button', class: 'button quiet small',
+        onclick: (event) => payerSignsHere(event, payment) }, 'The payer signs here') : null));
+}
+
+async function copyLink(event, link) {
+  try {
+    await navigator.clipboard.writeText(link);
+    event.target.textContent = 'Copied';
+  } catch {
+    showAlert(`Copy this link: ${link}`);
+  }
+}
+
+// Put a receipt's link in the box, in place of the payment's earlier link, and check it like any pasted link.
+function putLink(id, link) {
+  const earlier = linkFor.get(id);
+  const lines = $('#receipts').value.split(/\s+/).filter((line) => line && line !== earlier);
+  $('#receipts').value = [...lines, link].join('\n');
+  $('#receipts-box').open = true;
+  return readReceipts();
+}
+
+async function signHere(event, payment) {
+  event.preventDefault();
+  showAlert('');
+  const form = event.target;
+  const invoice = form.elements.invoice.value;
+  const purpose = form.elements.purpose.value.trim();
+  if (!purpose) {
+    showAlert('Say what the payment was for.');
+    form.elements.purpose.focus();
+    return;
+  }
+  const button = form.querySelector('button[type=submit]');
+  button.disabled = true;
+  try {
+    const made = await (await post('/api/receipt/claim', { signature: payment.signature, to: scan.wallet,
+      asset: payment.asset, invoice, purpose })).json();
+    const { signature } = await signAs({ [made.claim.to]: 'receiver' }, made.message);
+    signing = null;
+    drafts.delete(payment.id);
+    await putLink(payment.id, signedLink({ claim: made.claim, signatures: { to: signature } }, scan.currency));
+  } catch (error) {
+    showAlert(error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// The payer countersigns on this device, with their own account in the wallet app.
+async function payerSignsHere(event, payment) {
+  showAlert('');
+  const receipt = attached.get(payment.id);
+  const claim = { version: 1, tx: payment.signature, from: receipt.from, to: scan.wallet, asset: payment.asset,
+    amount: payment.amount, invoice: receipt.invoice, purpose: receipt.purpose };
+  event.target.disabled = true;
+  try {
+    const checked = await (await post('/api/receipt/check', { claim, signatures: { to: receipt.signatures.to } })).json();
+    if (checked.overall !== 'one') throw new Error('This receipt did not pass its check, so it cannot be signed.');
+    const { signature } = await signAs({ [claim.from]: 'payer' }, checked.message);
+    await putLink(payment.id, signedLink({ claim, signatures: { to: receipt.signatures.to, from: signature } },
+      scan.currency));
+  } catch (error) {
+    showAlert(error.message);
+  } finally {
+    event.target.disabled = false;
+  }
 }
 
 function renderReview() {

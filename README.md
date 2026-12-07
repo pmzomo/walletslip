@@ -25,7 +25,9 @@ WalletSlip:
    for, and sign them with your wallet. The payer can countersign the same details. Anyone with the link sees three
    checks: the payment matches Solana exactly, the receiver's signature matches, and the payer's signature matches. The
    receipt has a QR code with the whole link, and your income statement can carry it, so the statement shows what each
-   payment was for and who signed. Nothing is saved: the details travel in the link.
+   payment was for and who signed. While choosing your income, "Create signed receipt" on a payment does all of it in
+   place: you sign, the receipt is checked and attached, and the payer can countersign on the same device or from a
+   link you send them. Nothing is saved: the details travel in the link.
 
 <!-- Before publishing: add 2 to 4 screenshots of a real wallet that its owner has agreed to show. -->
 
