@@ -9,6 +9,9 @@ let made = null;        // { payload, fingerprint, message, signature, link }
 let running = null;     // AbortController for the scan in progress
 const picked = new Map();  // payment id -> label
 const attached = new Map();  // payment id -> a signed receipt for it: { from, invoice, purpose, signatures }
+const fromReceipts = new Set();  // payments selected only because a signed receipt was pasted for them
+let reading = 0;       // which paste of receipt links is being checked; an older check's answer is dropped
+let checking = null;   // the check of the pasted receipts, while it runs
 
 const day = (date) => date.toISOString().slice(0, 10);
 
@@ -30,6 +33,8 @@ function go(step) {
 function restart() {
   picked.clear();
   attached.clear();
+  fromReceipts.clear();
+  reading += 1;
   $('#receipts').value = '';
   $('#receipts-found').replaceChildren();
   scan = made = null;
@@ -104,9 +109,12 @@ async function find(event) {
     if (!result) throw new Error('The connection stopped before we finished. Nothing was left out: please try again.');
     scan = result;
     picked.clear();
+    attached.clear();
+    fromReceipts.clear();
     scan.payments.filter((p) => p.suggested).forEach((p) => picked.set(p.id, ''));
     renderReview();
     go(2);
+    if ($('#receipts').value.trim()) readReceipts();  // links pasted before: check them against this list
   } catch (error) {
     go(1);
     if (error.name !== 'AbortError') showAlert(error.message);
@@ -136,6 +144,7 @@ function row(payment) {
   label.hidden = !picked.has(payment.id);
   box.addEventListener('change', () => {
     if (box.checked) picked.set(payment.id, label.value); else picked.delete(payment.id);
+    fromReceipts.delete(payment.id);  // the person chose it themselves now
     label.hidden = !box.checked;
     updateTotal();
   });
@@ -166,40 +175,93 @@ function receiptWords(receipt) {
     + `by ${signedBy(receipt.signatures)}.`;
 }
 
-// A signed receipt's link, matched to a payment in this list. The server checks its signatures when the statement is
-// made, so a link that only looks right is never enough.
-function readReceipt(line) {
+// A signed receipt's link, matched to a payment in this list. Returns { problem } or { payment, found }.
+function matchReceipt(line) {
   let url;
   try {
     url = new URL(line.trim());
   } catch {
-    return ['bad', 'This is not a link.'];
+    return { problem: 'This is not a link.' };
   }
   const tx = decodeURIComponent(url.pathname).match(/^\/receipt\/([1-9A-HJ-NP-Za-km-z]{80,90})$/)?.[1];
   const found = tx && signedFrom(new URLSearchParams(url.hash.slice(1)), tx);
   if (!found) {
-    return ['bad', 'This link is not a signed receipt. Open the payment\'s receipt, add what it was for and sign it.'];
+    return { problem: 'This link is not a signed receipt. Open the payment\'s receipt, add what it was for and sign it.' };
   }
-  const { claim, signatures } = found;
-  if (claim.to !== scan.wallet) return ['bad', 'This receipt is for a payment to another wallet.'];
+  const { claim } = found;
+  if (claim.to !== scan.wallet) return { problem: 'This receipt is for a payment to another wallet.' };
   const payment = scan.payments.find((p) => p.signature === tx && p.asset === claim.asset);
-  if (!payment) return ['bad', 'This receipt is not for one of the payments listed here.'];
-  if (payment.amount !== claim.amount) return ['bad', 'The amount in this receipt does not match the payment.'];
-  attached.set(payment.id, { from: claim.from, invoice: claim.invoice, purpose: claim.purpose,
-    signatures: { to: signatures.to || '', from: signatures.from || '' } });
-  if (!picked.has(payment.id)) picked.set(payment.id, '');
-  return ['good', `${when(payment.received_at)}, ${group(payment.amount)} ${payment.asset}: `
-    + receiptWords(attached.get(payment.id))];
+  if (!payment) return { problem: 'This receipt is not for one of the payments listed here.' };
+  if (payment.amount !== claim.amount) return { problem: 'The amount in this receipt does not match the payment.' };
+  if (payment.senders.length !== 1 || payment.senders[0] !== claim.from) {
+    return { problem: 'The payer in this receipt is not the wallet that sent this payment.' };
+  }
+  if (payment.value === null) {
+    return { problem: 'This payment has no price, so it cannot go in a statement. The receipt itself is still valid '
+      + 'on its own.' };
+  }
+  return { payment, found };
+}
+
+// What WalletSlip's check of one receipt means here. Only a receipt whose every signature matches is attached.
+function verdict(answer) {
+  if (answer.error) return answer.error;
+  if (answer.overall === 'both' || answer.overall === 'one') return '';
+  if (answer.overall === 'incomplete') return 'We could not read Solana to check this receipt. Paste it again in a minute.';
+  const failed = (answer.checks || []).find((c) => c.status === 'fail');
+  return failed ? `${failed.name}: ${failed.detail}` : 'This receipt did not pass its check.';
+}
+
+// Each paste is checked from scratch: receipts that are no longer pasted stop being attached, and payments that were
+// selected only because of them are unselected again.
+async function checkReceipts(turn) {
+  for (const id of fromReceipts) picked.delete(id);
+  fromReceipts.clear();
+  attached.clear();
+  const lines = $('#receipts').value.split(/\s+/).filter(Boolean).slice(0, 200);
+  const results = lines.map(() => ['wait', 'Checking this receipt…']);
+  const show = () => $('#receipts-found').replaceChildren(...results.map(([kind, text]) => h('li', { class: kind },
+    text)));
+  show();
+  renderReview();
+  for (const [i, line] of lines.entries()) {
+    const { problem, payment, found } = matchReceipt(line);
+    if (problem) {
+      results[i] = ['fail', problem];
+    } else if (attached.has(payment.id)) {
+      results[i] = ['fail', 'You already pasted a receipt for this payment. Only the first one is used.'];
+    } else {
+      let answer;
+      try {
+        answer = await (await post('/api/receipt/check', found)).json();
+      } catch (error) {
+        answer = { error: error.message };
+      }
+      if (turn !== reading) return;  // the links changed while this one was being checked
+      const wrong = verdict(answer);
+      if (wrong) {
+        results[i] = ['fail', wrong];
+      } else {
+        const { claim, signatures } = found;
+        attached.set(payment.id, { from: claim.from, invoice: claim.invoice, purpose: claim.purpose,
+          signatures: { to: signatures.to || '', from: signatures.from || '' } });
+        if (!picked.has(payment.id)) {
+          picked.set(payment.id, '');
+          fromReceipts.add(payment.id);
+        }
+        results[i] = ['pass', `${when(payment.received_at)}, ${group(payment.amount)} ${payment.asset}: `
+          + receiptWords(attached.get(payment.id))];
+      }
+    }
+    show();
+  }
+  renderReview();
 }
 
 function readReceipts() {
-  attached.clear();
-  const lines = $('#receipts').value.split(/\s+/).filter(Boolean).slice(0, 200);
-  $('#receipts-found').replaceChildren(...lines.map((line) => {
-    const [kind, text] = readReceipt(line);
-    return h('li', { class: kind === 'good' ? 'pass' : 'fail' }, text);
-  }));
-  renderReview();
+  reading += 1;
+  checking = checkReceipts(reading);
+  return checking;
 }
 
 function renderReview() {
@@ -229,6 +291,7 @@ function toggleAll() {
   const likely = scan.payments.filter((p) => p.suggested);
   const all = likely.every((p) => picked.has(p.id));
   likely.forEach((p) => (all ? picked.delete(p.id) : picked.has(p.id) || picked.set(p.id, '')));
+  likely.forEach((p) => fromReceipts.delete(p.id));
   $('#likely').replaceChildren(...likely.map(row));
   updateTotal();
 }
@@ -236,6 +299,10 @@ function toggleAll() {
 async function create(event) {
   event.preventDefault();
   showAlert('');
+  for (let current = null; current !== checking;) {  // wait for the pasted receipts to be checked
+    current = checking;
+    await current;
+  }
   if (!picked.size) return showAlert('Choose at least one payment.');
   if (picked.size > options.max_payments) {
     return showAlert(`A statement can have up to ${options.max_payments} payments. Choose fewer, or a shorter period.`);

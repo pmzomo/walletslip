@@ -224,3 +224,5 @@ footer p { margin: 6px 0; }
 .small-checks li { padding: 6px 0; font-size: 14px; }
 .small-checks li::before { content: "✓ "; color: var(--good); font-weight: 700; }
 .small-checks li.fail::before { content: "✕ "; color: var(--bad); }
+.small-checks li.wait { opacity: .75; }
+.small-checks li.wait::before { content: "… "; color: inherit; }
