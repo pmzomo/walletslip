@@ -36,7 +36,13 @@ export function matchReceipt(line, scan) {
   } catch {
     return { problem: 'This is not a link.' };
   }
-  const tx = decodeURIComponent(url.pathname).match(/^\/receipt\/([1-9A-HJ-NP-Za-km-z]{80,90})$/)?.[1];
+  let path;
+  try {
+    path = decodeURIComponent(url.pathname);
+  } catch {  // broken percent signs, such as "%E0%A4%A"
+    return { problem: 'This link is damaged. Copy it again from the payment\'s receipt.' };
+  }
+  const tx = path.match(/^\/receipt\/([1-9A-HJ-NP-Za-km-z]{80,90})$/)?.[1];
   const found = tx && signedFrom(new URLSearchParams(url.hash.slice(1)), tx);
   if (!found) {
     return { problem: 'This link is not a signed receipt. Open the payment\'s receipt, add what it was for and sign it.' };
@@ -106,7 +112,17 @@ export async function checkLines(lines, scan, check, isCurrent, show = () => {},
   let stopped = '';            // why the rest of the links are not checked
   show(results);
   for (const [i, line] of lines.entries()) {
-    const { problem, payment, found } = matchReceipt(line, scan);
+    let read;
+    try {
+      read = matchReceipt(line, scan);
+    } catch {
+      // Whatever goes wrong reading one link stays with that link: it is not checked, and the others still are.
+      results[i] = ['fail', 'Not checked: we could not read this link. Paste it again, or remove it.'];
+      unchecked = true;
+      show(results, [i]);
+      continue;
+    }
+    const { problem, payment, found } = read;
     const left = budget - (now() - started);
     const changed = [i];
     if (problem) {

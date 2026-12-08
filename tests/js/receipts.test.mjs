@@ -297,3 +297,36 @@ test('a request with no time limit can still be stopped by its caller, as a scan
   stop.abort();
   await assert.rejects(running, { name: 'AbortError' });
 });
+
+test('a link with broken percent signs is refused on its own line, and the other links are still checked', async () => {
+  const broken = 'https://wslip.sayaricyber.co.ke/receipt/%E0%A4%A';
+  assert.match(matchReceipt(broken, SCAN).problem, /damaged/);
+  assert.doesNotThrow(() => matchReceipt(link().replace('purpose=', 'purpose=%E0%A4%A'), SCAN));
+  const done = await checkLines([broken, link()], SCAN, async () => ({ overall: 'both' }), () => true);
+  assert.deepEqual(done.results.map(([kind]) => kind), ['fail', 'pass']);
+  assert.equal(done.attached.size, 1);
+  assert.equal(done.unchecked, false);  // refused, not left unchecked: the statement can be made without it
+  assert.equal(done.why, '');
+});
+
+test('whatever goes wrong reading one link stays with that link, and the others are still checked', async () => {
+  let first = true;
+  const scan = {
+    wallet: SCAN.wallet,
+    get payments() {  // fails once, standing in for any mistake met while reading a link
+      if (first) {
+        first = false;
+        throw new Error('unexpected');
+      }
+      return SCAN.payments;
+    },
+  };
+  const done = await checkLines([link(), link({ purpose: 'Logo design, final' })], scan,
+    async () => ({ overall: 'both' }), () => true);
+  assert.equal(done.results[0][0], 'fail');
+  assert.match(done.results[0][1], /^Not checked: /);
+  assert.equal(done.results[1][0], 'pass');
+  assert.equal(done.attached.size, 1);
+  assert.equal(done.unchecked, true);  // not judged, so the statement waits until it is pasted again or removed
+  assert.equal(done.why, UNCHECKED);
+});

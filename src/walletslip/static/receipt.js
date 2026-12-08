@@ -462,7 +462,14 @@ async function start() {
   } catch {
     $('#currency').replaceChildren(h('option', { value: 'usd' }, 'US dollar (USD)'));
   }
-  const found = decodeURIComponent(location.pathname.replace(/^\/receipt\/?/, '')).match(SIGNATURE);
+  const path = location.pathname.replace(/^\/receipt\/?/, '');
+  let found = null;
+  try {
+    found = decodeURIComponent(path).match(SIGNATURE);
+  } catch {
+    // broken percent signs: not a transaction ID either
+  }
+  if (path && !found) showAlert('This receipt link is damaged or incomplete. Paste the transaction ID below instead.');
   // Listen first: a link that changes while the first receipt loads must load too, and the newest load wins. A jump
   // within the page is not a new link.
   window.addEventListener('hashchange', () => {
