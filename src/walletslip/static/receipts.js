@@ -9,10 +9,18 @@ export const MAX_LINKS = 200;         // the most payments a statement can have,
 export const UNCHECKED = 'Some signed receipts could not be checked. Paste them again, or remove them, then create '
   + 'your statement.';
 
-// The links in what was pasted, one for each word. Every one is kept: a paste is never cut short, because a receipt
-// after the cut would be missed while the statement went ahead. checkLines' time limit bounds the work instead.
-export function linksIn(text) {
-  return String(text).split(/\s+/).filter(Boolean);
+// The links in what was pasted, one for each word, and how many there are. A paste is never cut short: a receipt after
+// the cut would be missed while the statement went ahead. A paste of more than `most` links is refused whole instead
+// (see checkLines), so its links are only counted, never put in a list: an enormous paste must not make an enormous
+// list. With no limit, as when a receipt's link replaces its payment's older one, every link is kept.
+export function linksIn(text, most = Infinity) {
+  const links = [];
+  let count = 0;
+  for (const [word] of String(text).matchAll(/\S+/g)) {
+    count += 1;
+    if (count <= most) links.push(word);
+  }
+  return { links: count > most ? [] : links, count };
 }
 
 export function receiptWords(receipt) {
@@ -78,14 +86,15 @@ export function verdict(answer) {
 // server's limit of requests a minute.
 //
 // A statement can use at most `most` signed receipts, one for each payment, so a paste of more links is not checked
-// at all: one line says so, and nothing is left out quietly. `why` is what the statement says while it waits, or ''.
+// at all: one line says so, and nothing is left out quietly. `count` is how many links were pasted, when `lines` does
+// not hold them all (see linksIn). `why` is what the statement says while it waits, or ''.
 export async function checkLines(lines, scan, check, isCurrent, show = () => {},
-  { budget = BATCH_WAIT, now = () => Date.now(), known = new Map(), most = MAX_LINKS } = {}) {
+  { budget = BATCH_WAIT, now = () => Date.now(), known = new Map(), most = MAX_LINKS, count = lines.length } = {}) {
   const attached = new Map();  // payment id -> { from, invoice, purpose, signatures }
   const linkFor = new Map();   // payment id -> the link its receipt came from
   const lineOf = new Map();    // payment id -> the line its receipt came from
-  if (lines.length > most) {
-    const why = `You pasted ${lines.length} links, and a statement can use at most ${most} signed receipts, one for each `
+  if (count > most) {
+    const why = `You pasted ${count} links, and a statement can use at most ${most} signed receipts, one for each `
       + 'payment. Paste fewer links, then try again.';
     const results = [['fail', why]];
     show(results);

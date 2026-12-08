@@ -22,6 +22,23 @@ export function showAlert(text) {
   if (text) box.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
+// A part after "#" that names an element on the page, such as "#main", is a jump within the page, never a new link.
+export const jumpsWithin = (hash) => hash.length > 1 && document.getElementById(hash.slice(1)) !== null;
+
+// "Skip to content" moves to the main part of the page without changing its address. Where the part after "#" holds
+// what the page shows (a receipt's wallet and signatures, a statement to check), a jump must not replace it: the page
+// would take it for a new link, and a link copied or shared afterwards would have lost it.
+export function skipKeepsAddress() {
+  const skip = document.querySelector('a.skip');
+  skip?.addEventListener('click', (event) => {
+    const main = document.getElementById(skip.hash.slice(1));
+    if (!main) return;
+    event.preventDefault();
+    main.tabIndex = -1;
+    main.focus();
+  });
+}
+
 // "1234567.5" becomes "1,234,567.5". Money stays as text, so no digits are lost.
 export function group(text) {
   const [whole, part] = String(text).split('.');

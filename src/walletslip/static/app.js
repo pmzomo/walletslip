@@ -208,8 +208,8 @@ async function checkReceipts(turn) {
   fromReceipts.clear();
   attached.clear();
   linkFor.clear();
-  const lines = linksIn($('#receipts').value);
   const most = options.max_payments || MAX_LINKS;
+  const { links: lines, count } = linksIn($('#receipts').value, most);
   // The lines are drawn once, then each one is changed in place as it is checked: never the whole list again.
   let items = [];
   const show = (results, changed) => {
@@ -225,10 +225,10 @@ async function checkReceipts(turn) {
   };
   // First, so nothing from the last check is left showing. A paste over the limit is not drawn line by line: checkLines
   // says in one line that it is too long.
-  show(lines.length > most ? [] : lines.map(() => ['wait', 'Checking this receipt…']));
+  show(count > most ? [] : lines.map(() => ['wait', 'Checking this receipt…']));
   renderReview();
   const done = await checkLines(lines, scan, (found, wait) => postJson('/api/receipt/check', found, wait),
-    () => turn === reading, show, { known: judged, most });
+    () => turn === reading, show, { known: judged, most, count });
   if (!done) return;  // the links changed while one was being checked
   for (const [id, receipt] of done.attached) {
     attached.set(id, receipt);
@@ -321,7 +321,7 @@ async function copyLink(event, link) {
 // Put a receipt's link in the box, in place of the payment's earlier link, and check it like any pasted link.
 function putLink(id, link) {
   const earlier = linkFor.get(id);
-  const lines = linksIn($('#receipts').value).filter((line) => line !== earlier);
+  const lines = linksIn($('#receipts').value).links.filter((line) => line !== earlier);
   $('#receipts').value = [...lines, link].join('\n');
   $('#receipts-box').open = true;
   return readReceipts();

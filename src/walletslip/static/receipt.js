@@ -3,8 +3,8 @@
 // A receipt can also carry what the payment was for (an invoice number and a few words), signed by the receiver, the
 // payer or both. Those details and signatures live only in the link, after the "#". The page sends them to be checked,
 // and nothing is saved.
-import { $, QUICK_WAIT, RECEIPT_LOAD_WAIT, bankSource, explorer, getJson, group, h, postJson, short, showAlert, signedFrom,
-  signedLink, workingPrice } from './common.js';
+import { $, QUICK_WAIT, RECEIPT_LOAD_WAIT, bankSource, explorer, getJson, group, h, jumpsWithin, postJson, short,
+  showAlert, signedFrom, signedLink, skipKeepsAddress, workingPrice } from './common.js';
 import { qrSvg } from './qr.js';
 import { RECEIPT_WAIT } from './receipts.js';
 import { hasWallet, signAs, walletAppLinks } from './wallet.js';
@@ -449,6 +449,7 @@ async function copy() {
 }
 
 async function start() {
+  skipKeepsAddress();
   $('#ask').addEventListener('submit', ask);
   $('#ask button[type=submit]').disabled = false;  // a click before this script ran would have reloaded the page
   $('#share').addEventListener('click', share);
@@ -462,8 +463,11 @@ async function start() {
     $('#currency').replaceChildren(h('option', { value: 'usd' }, 'US dollar (USD)'));
   }
   const found = decodeURIComponent(location.pathname.replace(/^\/receipt\/?/, '')).match(SIGNATURE);
-  // Listen first: a link that changes while the first receipt loads must load too, and the newest load wins.
-  window.addEventListener('hashchange', () => found && load(found[0]));
+  // Listen first: a link that changes while the first receipt loads must load too, and the newest load wins. A jump
+  // within the page is not a new link.
+  window.addEventListener('hashchange', () => {
+    if (found && !jumpsWithin(location.hash)) load(found[0]);
+  });
   if (found) await load(found[0]);
 }
 

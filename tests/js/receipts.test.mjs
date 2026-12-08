@@ -181,9 +181,10 @@ test('more receipts than the server checks in a minute get through when pasted a
 test('a paste is never cut short: a valid receipt as the last of 200 links is still found', async () => {
   const junk = Array.from({ length: MAX_LINKS - 1 }, (_, n) => `junk-${n}`);
   const pasted = [...junk, `  ${link()}  `].join(String.fromCharCode(10));  // one link a line, as pasted
-  const lines = linksIn(pasted);
+  const { links: lines, count } = linksIn(pasted, MAX_LINKS);
   assert.equal(lines.length, MAX_LINKS);
-  const done = await checkLines(lines, SCAN, async () => ({ overall: 'both' }), () => true);
+  assert.equal(count, MAX_LINKS);
+  const done = await checkLines(lines, SCAN, async () => ({ overall: 'both' }), () => true, undefined, { count });
   assert.equal(done.results.length, MAX_LINKS);
   assert.equal(done.results[MAX_LINKS - 1][0], 'pass');
   assert.equal(done.attached.size, 1);
@@ -206,15 +207,31 @@ test('a paste longer than a statement can use is refused in one line, and the st
   assert.equal(done.why, done.results[0][1]);
 });
 
-test('a huge paste costs no more than a short one', async () => {
-  const lines = linksIn(Array.from({ length: 100_000 }, (_, n) => `word${n}`).join(' '));
+test('a huge paste costs no more than a short one, timed from the pasted text', async () => {
+  const pasted = Array.from({ length: 100_000 }, (_, n) => `word${n}`).join(' ');
   let drawn = 0;
+  let asked = 0;
   const started = Date.now();
-  const done = await checkLines(lines, SCAN, async () => ({ overall: 'both' }), () => true,
-    (results) => { drawn += results.length; });
+  const { links, count } = linksIn(pasted, MAX_LINKS);
+  const done = await checkLines(links, SCAN, async () => { asked += 1; return { overall: 'both' }; }, () => true,
+    (results) => { drawn += results.length; }, { count });
   assert.ok(Date.now() - started < 1000);
+  assert.deepEqual(links, []);  // only counted, never split into a list
+  assert.equal(count, 100_000);
+  assert.equal(asked, 0);
   assert.equal(drawn, 1);
   assert.match(done.why, /You pasted 100000 links/);
+});
+
+test('links are split on any white space; a paste over the limit is only counted; with no limit all are kept', () => {
+  const tab = String.fromCharCode(9);
+  const newline = String.fromCharCode(10);
+  assert.deepEqual(linksIn(''), { links: [], count: 0 });
+  assert.deepEqual(linksIn(`  a${newline}${newline}b${tab}c  `), { links: ['a', 'b', 'c'], count: 3 });
+  assert.deepEqual(linksIn('a b c', 3), { links: ['a', 'b', 'c'], count: 3 });
+  assert.deepEqual(linksIn('a b c d', 3), { links: [], count: 4 });
+  const all = Array.from({ length: 1000 }, (_, n) => `w${n}`);
+  assert.deepEqual(linksIn(all.join(' ')), { links: all, count: 1000 });  // as when a receipt replaces an older link
 });
 
 test('the lines are drawn once, then only the lines that changed', async () => {

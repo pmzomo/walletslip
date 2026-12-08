@@ -62,3 +62,29 @@ export async function checkLink(statement, origin) {
 export function fromAddress(hash) {
   return typeof hash === 'string' && hash.startsWith('#s=') ? hash.slice(3) : null;
 }
+
+// Which check the Check page shows. A newer file or link replaces an older check, whose answer is then dropped. A
+// check that came from a link also ends when the address stops holding a statement (Back, or the address edited), so
+// its answer never lands on a page that no longer asks for it.
+export class Checks {
+  #latest = 0;
+  #fromLink = false;
+
+  start(fromLink) {
+    this.#latest += 1;
+    this.#fromLink = fromLink;
+    return this.#latest;
+  }
+
+  current(id) {
+    return id === this.#latest;
+  }
+
+  // The address no longer holds a statement. True when the check on the page came from a link: it is dropped, and the
+  // page should be cleared. A file's check has nothing to do with the address, so it stays.
+  unlink() {
+    if (!this.#fromLink) return false;
+    this.start(false);
+    return true;
+  }
+}

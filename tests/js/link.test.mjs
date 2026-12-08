@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { LINK_LIMIT, MAX_BYTES, checkLink, fromAddress, pack, unpack } from '../../src/walletslip/static/link.js';
+import { Checks, LINK_LIMIT, MAX_BYTES, checkLink, fromAddress, pack, unpack }
+  from '../../src/walletslip/static/link.js';
 import { walletAppLinks } from '../../src/walletslip/static/wallet.js';
 
 const statement = {
@@ -55,4 +56,20 @@ test('wallet app links use each app\'s official browse address, with the page en
   assert.equal(a, 'https://phantom.app/ul/browse/https%3A%2F%2Fwalletslip.example%2F%3Fx%3D1%26y%3D2?ref=https%3A%2F%2Fwalletslip.example');
   assert.equal(solflare, 'Solflare');
   assert.equal(b, 'https://solflare.com/ul/v1/browse/https%3A%2F%2Fwalletslip.example%2F%3Fx%3D1%26y%3D2?ref=https%3A%2F%2Fwalletslip.example');
+});
+
+test("a link's check ends when the address stops holding a statement; a file's check does not", () => {
+  const checks = new Checks();
+  assert.equal(checks.unlink(), false);  // nothing checked yet
+  const first = checks.start(true);
+  const second = checks.start(true);     // a newer link replaces an older one
+  assert.equal(checks.current(first), false);
+  assert.equal(checks.current(second), true);
+  assert.equal(checks.unlink(), true);   // Back, or the address edited: the link's check is dropped
+  assert.equal(checks.current(second), false);
+  assert.equal(checks.unlink(), false);  // and only once
+  checks.start(true);
+  const file = checks.start(false);      // a file chosen after a link replaces the link's check
+  assert.equal(checks.unlink(), false);  // so the address changing then leaves the file's check alone
+  assert.equal(checks.current(file), true);
 });
