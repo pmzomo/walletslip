@@ -62,8 +62,11 @@ export function month(text) {
     .format(new Date(Date.UTC(year, number - 1, 1)));
 }
 
+// A Devnet copy of WalletSlip marks its pages (see network.py). Explorers show mainnet unless the link says otherwise.
+export const cluster = () => (document.documentElement?.dataset?.network === 'devnet' ? '?cluster=devnet' : '');
+
 export function explorer(kind, id, label) {
-  return h('a', { href: `https://explorer.solana.com/${kind}/${encodeURIComponent(id)}`, target: '_blank',
+  return h('a', { href: `https://explorer.solana.com/${kind}/${encodeURIComponent(id)}${cluster()}`, target: '_blank',
     rel: 'noopener noreferrer', title: id }, label);
 }
 

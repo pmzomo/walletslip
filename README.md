@@ -209,6 +209,26 @@ proxy's read timeout to at least 5 minutes. Check the settings in `.env.example`
 - [solders](https://github.com/kevinheavey/solders), [FastAPI](https://fastapi.tiangolo.com),
   [Requests](https://requests.readthedocs.io) and [Uvicorn](https://www.uvicorn.org).
 
+## Try it with test money
+
+You can try every step, including paying and signing, without spending anything. Devnet is Solana's public test network,
+and its coins are free and worth nothing. Stop WalletSlip, then start it with `SOLANA_NETWORK` set:
+
+```sh
+SOLANA_NETWORK=devnet PORT=8021 .venv/bin/walletslip          # macOS or Linux
+```
+
+```powershell
+$env:SOLANA_NETWORK = "devnet"; $env:PORT = "8021"; .venv\Scripts\walletslip    # Windows PowerShell
+```
+
+Use two accounts in a wallet app with its test network turned on. Get free test SOL from https://faucet.solana.com and
+free test USDC from https://faucet.circle.com for the first account, then pay the second one.
+
+A Devnet copy counts test USDC and test SOL only, and values them at CoinGecko's real prices to show how it works. It
+says "test money" on every page, in every printed statement and in every message it asks a wallet to sign. The normal app
+refuses its statements and receipts.
+
 ## Tests
 
 ```bash

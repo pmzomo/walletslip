@@ -27,6 +27,7 @@ from solders.pubkey import Pubkey
 from solders.signature import Signature
 
 from .assets import BY_MINT, BY_SYMBOL, Asset
+from .network import NAME, NOT_FOUND, TEST_LINE
 from .solana import PAYMENT, REASONS, Payment, Reader, SolanaError, clean_address, payments_in
 
 VERSION = 1
@@ -35,8 +36,6 @@ PURPOSE_LIMIT = 120
 ROLES = ('to', 'from')  # the receiver and the payer
 CLAIM_KEYS = {'version', 'tx', 'from', 'to', 'asset', 'amount', 'invoice', 'purpose'}
 RECEIPT_KEYS = {'from', 'invoice', 'purpose', 'signatures'}  # a signed receipt inside a statement's payment
-NOT_FOUND = ('We could not find this transaction on Solana mainnet. If it is very new, wait a minute and try again. '
-             'Transactions on devnet or testnet have no receipts.')
 _NAMES = ['SOL', *(symbol for symbol in BY_SYMBOL if symbol != 'SOL')]
 SUPPORTED = f'Signed receipts are for payments in {", ".join(_NAMES[:-1])} and {_NAMES[-1]}.'
 
@@ -99,7 +98,7 @@ def symbol_for(asset: object) -> str:
 def message(claim: dict[str, Any]) -> str:
     """The exact text both wallets sign. Wallet apps show it before signing, so it is plain and complete."""
     asset = BY_SYMBOL[claim['asset']]
-    lines = ['WalletSlip signed receipt', '',
+    lines = ['WalletSlip signed receipt', *TEST_LINE, '',
              f'Transaction: {claim["tx"]}',
              f'From: {claim["from"]}',
              f'To: {claim["to"]}',
@@ -224,7 +223,7 @@ def _on_solana(reader: Reader, claim: dict[str, Any]) -> dict[str, str]:
         return _result(name, 'unknown', 'Solana could not be read just now, so the payment was not checked. Please '
                                         'try again later.')
     if tx is None:
-        return _result(name, 'fail', 'This transaction was not found on Solana mainnet.')
+        return _result(name, 'fail', f'This transaction was not found on {NAME}.')
     try:
         payment = payment_in(tx, claim['to'], claim['asset'])
     except SignedError as exc:

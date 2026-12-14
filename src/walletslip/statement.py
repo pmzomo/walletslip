@@ -25,6 +25,7 @@ from solders.signature import Signature
 from . import signed
 from .assets import BY_SYMBOL, CURRENCIES, Asset
 from .fx import Valuer
+from .network import DEVNET, NETWORK_ID, TEST_LINE
 from .prices import MAX_GAP, PricePoint, PriceUnavailable
 from .solana import PAYMENT, REASONS, Payment, Reader, SolanaError, clean_address
 
@@ -160,7 +161,7 @@ def fingerprint(payload: dict[str, Any]) -> str:
 def message(payload: dict[str, Any]) -> str:
     """What the wallet shows the person before they sign. It cannot be mistaken for a transaction."""
     return '\n'.join([
-        'WalletSlip income statement', '',
+        'WalletSlip income statement', *TEST_LINE, '',
         f'Wallet: {payload["wallet"]}',
         f'Period: {payload["period"]["from"]} to {payload["period"]["to"]} (UTC)',
         f'Total: {payload["totals"]["value"]} {payload["currency"].upper()} '
@@ -217,7 +218,7 @@ def build(reader: Reader, prices: Valuer, *, wallet: str, first: str, last: str,
             rows[-1].update(usd_price=plain(point.usd_price), rate=plain(point.rate), rate_day=point.rate_day)
         if receipt is not None:
             rows[-1]['receipt'] = receipt
-    payload = {'format': FORMAT, 'version': VERSION, 'network': 'solana-mainnet', 'wallet': wallet, 'name': name,
+    payload = {'format': FORMAT, 'version': VERSION, 'network': NETWORK_ID, 'wallet': wallet, 'name': name,
                'currency': currency, 'period': {'from': first, 'to': last}, 'price_source': source_for(currency),
                'payments': rows, 'totals': totals(rows),
                'created_at': (now or datetime.now(UTC)).strftime('%Y-%m-%dT%H:%M:%SZ')}
@@ -248,8 +249,11 @@ def parse_document(document: object) -> tuple[dict[str, Any], str]:
         raise wrong
     if payload['format'] != FORMAT or payload['version'] not in VERSIONS or isinstance(payload['version'], bool):
         raise StatementError('This statement was made with a different version of WalletSlip.')
+    if payload['network'] == 'solana-devnet' and not DEVNET:
+        raise StatementError('This statement is for Solana Devnet, where coins are free test money. It does not show '
+                             'real income.')
     try:
-        _need(payload['network'] == 'solana-mainnet' and isinstance(payload['currency'], str))
+        _need(payload['network'] == NETWORK_ID and isinstance(payload['currency'], str))
         _need(payload['price_source'] == source_for(payload['currency']))
         kes = payload['currency'] == 'kes'
         _need(clean_address(payload['wallet']) == payload['wallet'])

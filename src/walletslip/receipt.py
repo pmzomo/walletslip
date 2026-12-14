@@ -1,8 +1,8 @@
 """A receipt for one Solana transaction: what moved, what it was worth then and now, the fee, and a link to check it.
 
 A receipt is never stored. Its link names the transaction, and every time it is opened we read that transaction from
-Solana again (finalized, mainnet only) and look up CoinGecko's prices again. Nobody can edit a receipt, because there is
-nothing to edit: a changed number would no longer match Solana.
+Solana again (finalized, from one network only) and look up CoinGecko's prices again. Nobody can edit a receipt, because
+there is nothing to edit: a changed number would no longer match Solana.
 
 What moved comes from balance changes, for each owner:
 - tokens: the owner's change, added up over all of their token accounts
@@ -25,6 +25,7 @@ from solders.signature import Signature
 from . import signed
 from .assets import BY_MINT, CURRENCIES, SOL
 from .fx import Valuer
+from .network import NOT_FOUND
 from .prices import PriceUnavailable
 from .solana import Reader, SolanaError, clean_address
 from .statement import iso, note_for, plain
@@ -33,8 +34,6 @@ WSOL = 'So11111111111111111111111111111111111111112'
 SOL_KEY = 'SOL'
 MOST_ASSETS = 8      # assets looked up on CoinGecko for one receipt
 MOST_PARTIES = 12    # owners listed under "everyone's changes"
-NOT_FOUND = ('We could not find this transaction on Solana mainnet. If it is very new, wait a minute and try again. '
-             'Transactions on devnet or testnet have no receipts.')
 
 
 class ReceiptError(Exception):

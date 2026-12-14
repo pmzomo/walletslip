@@ -3,8 +3,8 @@
 // A receipt can also carry what the payment was for (an invoice number and a few words), signed by the receiver, the
 // payer or both. Those details and signatures live only in the link, after the "#". The page sends them to be checked,
 // and nothing is saved.
-import { $, QUICK_WAIT, RECEIPT_LOAD_WAIT, bankSource, explorer, getJson, group, h, jumpsWithin, postJson, short,
-  showAlert, signedFrom, signedLink, skipKeepsAddress, workingPrice } from './common.js';
+import { $, QUICK_WAIT, RECEIPT_LOAD_WAIT, bankSource, cluster, explorer, getJson, group, h, jumpsWithin, postJson,
+  short, showAlert, signedFrom, signedLink, skipKeepsAddress, workingPrice } from './common.js';
 import { qrSvg } from './qr.js';
 import { RECEIPT_WAIT } from './receipts.js';
 import { hasWallet, signAs, walletAppLinks } from './wallet.js';
@@ -104,7 +104,7 @@ function facts() {
     + 'network fee.']);
   rows.push(['Transaction', [h('span', { class: 'mono' }, short(signature)), ' · ',
     explorer('tx', signature, 'Solana Explorer'), ' · ',
-    h('a', { href: `https://solscan.io/tx/${encodeURIComponent(signature)}`, target: '_blank',
+    h('a', { href: `https://solscan.io/tx/${encodeURIComponent(signature)}${cluster()}`, target: '_blank',
       rel: 'noopener noreferrer' }, 'Solscan')]]);
   return h('dl', { class: 'facts' }, rows.flatMap(([title, value]) => [h('dt', {}, title), h('dd', {}, value)]));
 }

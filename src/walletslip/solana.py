@@ -21,6 +21,7 @@ from chainkit.rpc import RpcError, SolanaRpc
 from solders.pubkey import Pubkey
 
 from .assets import ASSETS, BY_MINT, SOL, Asset
+from .network import DEVNET, NAME, NETWORK
 from .store import Store
 
 MAX_TRANSACTIONS = 600
@@ -230,13 +231,14 @@ class Reader:
 
     def check_network(self) -> None:
         if not self._checked:
-            if self._call(self.rpc.genesis_hash) != genesis_hash('mainnet-beta'):
-                raise SolanaError('This server is not connected to Solana mainnet.')
+            if self._call(self.rpc.genesis_hash) != genesis_hash(NETWORK):
+                raise SolanaError(f'This server is not connected to {NAME}.')
             self._checked = True
 
     def transaction(self, signature: str) -> dict[str, Any] | None:
         """A finalized transaction (legacy, version 0 or version 1), or None if it does not exist."""
-        key = f'tx:2:{signature}'  # version 2 keeps each token's decimal places, for receipts
+        # Version 2 keeps each token's decimal places, for receipts. Test money never shares a key with real money.
+        key = f'tx:{"devnet:" if DEVNET else ""}2:{signature}'
         cached = self.store.get(key)
         if cached is not None:
             return cached

@@ -14,7 +14,7 @@ from typing import Annotated, Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
 from starlette.datastructures import Headers, MutableHeaders
@@ -23,12 +23,15 @@ from starlette.exceptions import HTTPException
 from . import __version__, receipt, signed, statement
 from .assets import ASSETS, BY_SYMBOL, CURRENCIES, DUST, TODAY_ONLY
 from .fx import CentralBank, Valuer
+from .network import DEVNET, SERVER
+from .network import page as for_network
 from .prices import MAX_GAP, CoinGecko, PriceServiceBusy, PriceUnavailable
 from .solana import MAX_TRANSACTIONS, PAYMENT, PUBLIC_SPEED, Reader, SolanaError, clean_address
 from .store import Store
 
 STATIC = Path(__file__).parent / 'static'
 MAX_BODY = 1_000_000
+CACHE = 'var/cache-devnet.sqlite3' if DEVNET else 'var/cache.sqlite3'
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
        "frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'")
 SECURITY = {'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
@@ -39,11 +42,11 @@ Short = Annotated[str, StringConstraints(max_length=100)]
 
 @dataclass
 class Settings:
-    rpc_urls: list[str] = field(default_factory=lambda: ['https://api.mainnet-beta.solana.com'])
+    rpc_urls: list[str] = field(default_factory=lambda: [SERVER])
     coingecko_key: str = ''
     coingecko_plan: str = 'none'
     rpc_speed: float = PUBLIC_SPEED
-    cache: str = 'var/cache.sqlite3'
+    cache: str = CACHE
     requests_per_minute: int = 30
     scans_at_once: int = 3
     trust_proxy: bool = False  # only when a proxy you control sets X-Real-IP
@@ -57,7 +60,7 @@ class Settings:
                    coingecko_key=key,
                    coingecko_plan=env.get('COINGECKO_API_PLAN', '').strip().lower() or ('pro' if key else 'none'),
                    rpc_speed=float(env.get('SOLANA_CALLS_PER_SECOND') or PUBLIC_SPEED),
-                   cache=env.get('WALLETSLIP_CACHE', 'var/cache.sqlite3'),
+                   cache=env.get('WALLETSLIP_CACHE', CACHE),
                    requests_per_minute=int(env.get('WALLETSLIP_REQUESTS_PER_MINUTE', '30')),
                    scans_at_once=int(env.get('WALLETSLIP_SCANS_AT_ONCE', '3')),
                    trust_proxy=env.get('WALLETSLIP_TRUST_PROXY', '').lower() in {'1', 'true', 'yes'})
@@ -415,7 +418,8 @@ def create_app(settings: Settings | None = None, reader: Reader | None = None,
 
     # --------------------------------------------------------------------------------- pages
     def page(name: str):
-        return lambda: FileResponse(STATIC / name, headers={'Cache-Control': 'no-cache'})
+        html = for_network((STATIC / name).read_text(encoding='utf-8'))
+        return lambda: HTMLResponse(html, headers={'Cache-Control': 'no-cache'})
 
     app.get('/', include_in_schema=False)(page('index.html'))
     app.get('/verify', include_in_schema=False)(page('verify.html'))

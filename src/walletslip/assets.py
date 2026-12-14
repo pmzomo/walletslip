@@ -9,6 +9,8 @@ from decimal import Decimal
 
 from chainkit.constants import CLUSTERS, TOKEN_2022_PROGRAM, TOKEN_PROGRAM
 
+from .network import DEVNET, NETWORK
+
 
 @dataclass(frozen=True)
 class Asset:
@@ -26,7 +28,7 @@ class Asset:
 
 SOL = Asset('SOL', 'Solana', 'solana', 9, '', '')
 ASSETS = (
-    Asset('USDC', 'USD Coin', 'usd-coin', 6, CLUSTERS['mainnet-beta']['usdc_mint'], TOKEN_PROGRAM, 'usd'),
+    Asset('USDC', 'USD Coin', 'usd-coin', 6, CLUSTERS[NETWORK]['usdc_mint'], TOKEN_PROGRAM, 'usd'),
     Asset('USDT', 'Tether', 'tether', 6, 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', TOKEN_PROGRAM, 'usd'),
     Asset('PYUSD', 'PayPal USD', 'paypal-usd', 6, '2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo',
           TOKEN_2022_PROGRAM, 'usd'),
@@ -35,6 +37,8 @@ ASSETS = (
     Asset('EURC', 'Euro Coin', 'euro-coin', 6, 'HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr', TOKEN_PROGRAM, 'eur'),
     SOL,
 )
+if DEVNET:  # the other addresses are mainnet's. Circle's test USDC and test SOL are all a trial run needs
+    ASSETS = tuple(asset for asset in ASSETS if asset.symbol in {'USDC', 'SOL'})
 BY_SYMBOL = {asset.symbol: asset for asset in ASSETS}
 BY_MINT = {asset.mint: asset for asset in ASSETS if asset.mint}
 
