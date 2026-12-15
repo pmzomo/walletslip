@@ -1,5 +1,6 @@
 // Connect to a Solana wallet app to read its address or sign a text message. WalletSlip never asks a wallet to sign or
 // send a transaction.
+import { h } from './common.js';
 
 function installed() {
   const found = [window.phantom?.solana, window.solflare, window.backpack?.solana ?? window.backpack, window.solana];
@@ -17,18 +18,58 @@ export function walletAppLinks(href, origin) {
     ['Solflare', `https://solflare.com/ul/v1/browse/${page}?ref=${ref}`]];
 }
 
+const onPhone = () => /Android|iPhone|iPad|iPod/i.test(globalThis.navigator?.userAgent || '');
+const onDevnet = () => globalThis.document?.documentElement?.dataset?.network === 'devnet';
+const SITES = [['Phantom', 'https://phantom.com'], ['Solflare', 'https://solflare.com'], ['Backpack', 'https://backpack.app']];
+const list = (links) => links.flatMap(([name, href], i) => [i ? (i === links.length - 1 ? ' or ' : ', ') : '',
+  h('a', { href, target: '_blank', rel: 'noopener' }, name)]);
+
+// A popup for a wallet action in a browser with no wallet app: which apps work, and how to carry on without one.
+export function explainNoWallet() {
+  if (!globalThis.document?.body || document.querySelector('dialog.no-wallet')) return;
+  const dialog = h('dialog', { class: 'choose no-wallet', 'aria-labelledby': 'no-wallet-title' },
+    h('h2', { id: 'no-wallet-title' }, 'No wallet app found'),
+    h('p', {}, 'Signing needs a Solana wallet app in this browser. Signing is free and cannot move your money.'),
+    onPhone()
+      ? h('p', {}, 'On a phone, open this page inside your wallet app: ',
+        ...list(walletAppLinks(location.href, location.origin)), '.')
+      : h('p', {}, 'Install ', ...list(SITES), ' in this browser, then reload this page.'),
+    onDevnet() ? h('p', { class: 'hint' }, 'For test money, turn on your wallet app\'s test network. In Phantom: Settings, '
+      + 'Developer Settings, Testnet Mode, then Solana Devnet.') : null,
+    h('p', { class: 'hint' }, 'Without a wallet app you can still paste your address, look up payments and make '
+      + 'receipts. Only signing needs one.'),
+    h('div', { class: 'buttons' }, h('button', { type: 'button', class: 'button', onclick: () => dialog.close() }, 'OK')));
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+// While a wallet app is asked to connect or sign, a note at the bottom of the screen says where to look.
+async function waitingFor(what, ask) {
+  const note = globalThis.document?.body ? h('div', { class: 'wallet-wait', role: 'status' },
+    h('strong', {}, `Waiting for your wallet app to ${what}.`), ' Approve the request there. No window? Click the '
+      + 'wallet\'s icon in your browser\'s toolbar, and unlock it if it asks.') : null;
+  if (note) document.body.append(note);
+  try {
+    return await ask();
+  } finally {
+    note?.remove();
+  }
+}
+
 const cancelled = (error) => error?.code === 4001 || /reject|cancel|denied|closed/i.test(error?.message || '');
 
 export async function connectWallet(wanted) {
   const wallets = installed();
   if (!wallets.length) {
+    explainNoWallet();
     throw new Error('No wallet app was found in this browser. Paste your address instead, or open this page in the '
       + 'browser inside Phantom, Solflare or Backpack.');
   }
   // If the statement's wallet is already connected in one of the apps, use that app.
   const wallet = wallets.find((w) => wanted && w.publicKey?.toString() === wanted) ?? wallets[0];
   try {
-    const answer = await wallet.connect();
+    const answer = await waitingFor('connect', () => wallet.connect());
     const key = answer?.publicKey ?? wallet.publicKey;
     if (!key) throw new Error('no address');
     return { wallet, address: key.toString() };
@@ -52,7 +93,7 @@ async function signBytes(wallet, text, refused) {
   if (typeof wallet.signMessage !== 'function') throw new Error('This wallet app cannot sign messages.');
   let bytes;
   try {
-    const answer = await wallet.signMessage(new TextEncoder().encode(text), 'utf8');
+    const answer = await waitingFor('sign', () => wallet.signMessage(new TextEncoder().encode(text), 'utf8'));
     bytes = new Uint8Array(answer?.signature ?? answer);
   } catch (error) {
     throw new Error(cancelled(error) ? refused
