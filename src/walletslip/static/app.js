@@ -44,6 +44,7 @@ function go(step) {
 
 function restart() {
   session += 1;
+  document.body.classList.remove('unsigned-statement');
   picked.clear();
   attached.clear();
   fromReceipts.clear();
@@ -466,17 +467,27 @@ function renderMade() {
   // A signed receipt covers one payment, and connecting a wallet signs nothing: the statement needs its own signature.
   const receipts = payload.payments.filter((row) => row.receipt).length;
   $('#sign-box').querySelector('strong').textContent = signature ? 'Signed'
-    : receipts ? 'One more signature: the whole statement' : 'Sign it so people can trust it';
+    : receipts ? 'One more signature: the whole statement' : 'Sign it to make it yours';
   $('#sign-box').querySelector('p').textContent = !signature
     ? (receipts ? `Your ${receipts === 1 ? 'signed receipt covers one payment' : `${receipts} signed receipts each cover `
       + 'one payment'}. This signature covers the statement itself: every payment, value and total, so any change `
       + 'fails the check. ' : 'Connecting a wallet only shares its address. This signature covers every payment, '
       + 'value and total, so any change fails the check. ')
-      + 'Your wallet app will ask you to approve a message. It is free and cannot move your money.'
+      + 'Your PDF, file and spreadsheet unlock once it is signed. Your wallet app will ask you to approve a message. '
+      + 'It is free and cannot move your money.'
     : made.link ? 'Your statement is signed. Its PDF has a link that checks it, and you can also download the file. '
       + 'Any change to it will fail the check.'
       : 'Your statement is signed. Any change to it will fail the check. Download the file now.';
   $('#sign').hidden = Boolean(signature);
+  // Signing is required: only the wallet's signature shows the statement is its owner's, so nothing leaves the page
+  // before it. Printing from the browser's own menu shows a note instead of the statement (see style.css).
+  for (const id of ['save-file', 'save-csv', 'print']) $(`#${id}`).disabled = !signature;
+  document.body.classList.toggle('unsigned-statement', !signature);
+  $('#save-hint').textContent = signature
+    ? 'Download what you need now, because we do not keep a copy. Anyone can check the PDF\'s link, the PDF itself or '
+      + 'the file on the Check page.'
+    : 'Sign first. The PDF, the file and the spreadsheet unlock once your wallet has signed, so every copy shows the '
+      + 'statement is yours.';
   renderStatement($('#statement'), payload, { fingerprint, link: made.link,
     signed: !signature ? 'No' : made.link ? 'Yes' : 'Yes. Use the file to check it.' });
   renderExtras(payload);
@@ -562,6 +573,7 @@ function save(name, type, text) {
 const fileName = (extension) => `walletslip-${made.payload.period.from}-to-${made.payload.period.to}.${extension}`;
 
 function saveFile() {
+  if (!made?.signature) return showAlert('Sign your statement first. Then you can download it.');
   save(fileName('json'), 'application/json', JSON.stringify({ payload: made.payload, signature: made.signature,
     fingerprint: made.fingerprint }, null, 2));
 }
@@ -574,6 +586,7 @@ export function csvCell(value) {
 }
 
 function saveCsv() {
+  if (!made?.signature) return showAlert('Sign your statement first. Then you can download it.');
   const { payload } = made;
   const currency = payload.currency.toUpperCase();
   const kes = payload.currency === 'kes';
@@ -600,7 +613,8 @@ async function start() {
   $('#sign').addEventListener('click', sign);
   $('#save-file').addEventListener('click', saveFile);
   $('#save-csv').addEventListener('click', saveCsv);
-  $('#print').addEventListener('click', () => window.print());
+  $('#print').addEventListener('click', () => (made?.signature ? window.print()
+    : showAlert('Sign your statement first. Then you can save it as a PDF.')));
   document.querySelectorAll('[data-restart]').forEach((b) => b.addEventListener('click', restart));
   $('#preset').addEventListener('change', () => { $('#dates').hidden = $('#preset').value !== 'custom'; });
   $('#first').max = $('#last').max = day(new Date());

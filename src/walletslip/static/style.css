@@ -262,3 +262,9 @@ footer p { margin: 6px 0; }
 .no-wallet p { margin: 0 0 12px; }
 .no-wallet .buttons { margin: 16px 0 0; }
 @media print { .wallet-wait, .no-wallet { display: none !important; } }
+
+/* An unsigned statement never prints: the browser's own Print shows this note instead. */
+@media print {
+  body.unsigned-statement #step-3 { display: none !important; }
+  body.unsigned-statement main::before { content: "This statement is not signed yet. Sign it with your wallet in WalletSlip, then save it as a PDF."; display: block; padding: 24px 0; font-size: 18pt; }
+}

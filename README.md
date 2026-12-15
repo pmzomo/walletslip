@@ -14,7 +14,8 @@ WalletSlip:
    says "not priced". It never assumes a stablecoin is worth exactly 1.
 3. **Separates** likely payments from swaps, refunds, tiny amounts and transfers between your own wallets. You decide
    what counts as income.
-4. **Creates** a statement that your wallet can sign for free. Signing is not a transaction and cannot move money.
+4. **Creates** a statement that your wallet must sign. The PDF, the file and the spreadsheet unlock only after it is
+   signed, so every copy shows the statement is yours. Signing is free, is not a transaction and cannot move money.
 5. **Checks** a statement again from the start. Anyone can do this without an account, with one click on the link in
    the PDF, or with the file.
 6. **Makes a receipt** for any single Solana transaction: what moved, what it was worth when it happened and today, the
