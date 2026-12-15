@@ -3,7 +3,7 @@
 // A receipt can also carry what the payment was for (an invoice number and a few words), signed by the receiver, the
 // payer or both. Those details and signatures live only in the link, after the "#". The page sends them to be checked,
 // and nothing is saved.
-import { $, QUICK_WAIT, RECEIPT_LOAD_WAIT, bankSource, cluster, explorer, getJson, group, h, jumpsWithin, postJson,
+import { $, QUICK_WAIT, RECEIPT_LOAD_WAIT, bankSource, base, cluster, explorer, getJson, group, h, home, jumpsWithin, postJson,
   short, showAlert, signedFrom, signedLink, skipKeepsAddress, workingPrice } from './common.js';
 import { qrSvg } from './qr.js';
 import { RECEIPT_WAIT } from './receipts.js';
@@ -282,7 +282,7 @@ function renderChecked(box) {
     parts.push(h('details', { class: 'more' }, h('summary', {}, 'The exact text that was signed'),
       h('pre', { class: 'signed-text' }, checked.message),
       h('p', { class: 'hint' }, 'Anyone can check a signature without WalletSlip: it is an Ed25519 signature of this '
-        + 'text, by the wallet\'s address, written in base58 in the link. ', h('a', { href: '/how#signed' },
+        + 'text, by the wallet\'s address, written in base58 in the link. ', h('a', { href: `${base()}/how#signed` },
         'How to check it yourself'))));
   }
   if (checked?.overall === 'both' || checked?.overall === 'one') {
@@ -374,7 +374,7 @@ function linkFor(signature, currency, wallet) {
   if (currency && currency !== 'usd') extra.set('in', currency);
   if (wallet) extra.set('for', wallet);
   const hash = extra.toString();
-  return `${location.origin}/receipt/${encodeURIComponent(signature)}${hash ? `#${hash}` : ''}`;
+  return `${home()}/receipt/${encodeURIComponent(signature)}${hash ? `#${hash}` : ''}`;
 }
 
 async function load(signature) {
@@ -462,7 +462,7 @@ async function start() {
   } catch {
     $('#currency').replaceChildren(h('option', { value: 'usd' }, 'US dollar (USD)'));
   }
-  const path = location.pathname.replace(/^\/receipt\/?/, '');
+  const path = location.pathname.slice(base().length).replace(/^\/receipt\/?/, '');
   let found = null;
   try {
     found = decodeURIComponent(path).match(SIGNATURE);

@@ -1,4 +1,4 @@
-import { $, QUICK_WAIT, STATEMENT_WAIT, bankSource, cents, explorer, fromCents, getJson, group, h, money, post, postJson,
+import { $, QUICK_WAIT, STATEMENT_WAIT, bankSource, cents, explorer, fromCents, getJson, group, h, home, money, post, postJson,
   receiptLink, renderStatement, senders, short, shortPrice, showAlert, signedBy, signedLink, when, workingPrice }
   from './common.js';
 import { checkLink } from './link.js';
@@ -529,7 +529,7 @@ async function sign() {
     statement.signature = signature;
     // Older browsers cannot pack a link. The file still works there.
     statement.link = await checkLink({ payload: statement.payload, signature, fingerprint: statement.fingerprint },
-      location.origin).catch(() => null);
+      home()).catch(() => null);
     if (mine !== session) return;
     renderMade();
   } catch (error) {

@@ -113,3 +113,54 @@ def test_mainnet_is_the_default_and_its_pages_are_unchanged(client: TestClient):
 def test_an_unknown_network_stops_at_the_start():
     done = run('testnet', 'import walletslip.web')
     assert done.returncode != 0 and 'SOLANA_NETWORK must be' in done.stderr
+
+
+# ------------------------------------------------------------------------------------- one address, two copies
+PAGES = """
+import json
+from pathlib import Path
+from walletslip import network
+static = Path(network.__file__).parent / 'static'
+print(json.dumps({name: network.page((static / name).read_text(encoding='utf-8'))
+                  for name in ('index.html', 'receipt.html', 'verify.html', 'how.html')}))
+"""
+
+
+def pages_with(env):
+    run = subprocess.run([sys.executable, '-c', PAGES], cwd=ROOT, capture_output=True, text=True,
+                         env={**os.environ, 'PYTHONPATH': str(ROOT / 'src'), **env})
+    return run
+
+
+def test_a_devnet_copy_in_a_folder_points_every_link_into_its_folder():
+    run = pages_with({'SOLANA_NETWORK': 'devnet', 'WALLETSLIP_BASE': '/devnet', 'WALLETSLIP_SWITCH': '/,/devnet/'})
+    assert run.returncode == 0, run.stderr
+    for name, html in json.loads(run.stdout).items():
+        links = [part.split('"')[0] for part in html.split('href="/')[1:] + html.split('src="/')[1:]]
+        assert links and all(link.startswith('devnet/') for link in links if link not in ('', 'devnet/')), (name, links)
+        assert 'data-base="/devnet"' in html and 'data-network="devnet"' in html and network.BANNER in html
+        assert '<a href="/devnet/" data-choose="devnet" aria-current="true">' in html
+        assert '<a href="/" data-choose="mainnet">Mainnet</a>' in html
+        assert '<script type="module" src="/devnet/static/choose.js">' in html
+
+
+def test_the_mainnet_copy_shows_the_switch_and_stays_at_the_top():
+    run = pages_with({'SOLANA_NETWORK': '', 'WALLETSLIP_BASE': '', 'WALLETSLIP_SWITCH': '/,/devnet/'})
+    assert run.returncode == 0, run.stderr
+    for html in json.loads(run.stdout).values():
+        assert 'data-base' not in html and 'data-network' not in html and network.BANNER not in html
+        assert '<a href="/" data-choose="mainnet" aria-current="true">Mainnet</a>' in html
+        assert 'href="/devnet/static' not in html and 'data-devnet-home="/devnet/"' in html
+
+
+def test_without_a_switch_a_mainnet_page_is_unchanged():
+    run = pages_with({'SOLANA_NETWORK': '', 'WALLETSLIP_BASE': '', 'WALLETSLIP_SWITCH': ''})
+    pages = json.loads(run.stdout)
+    static = ROOT / 'src' / 'walletslip' / 'static'
+    assert all(html == (static / name).read_text(encoding='utf-8') for name, html in pages.items())
+
+
+@pytest.mark.parametrize('env', [{'WALLETSLIP_BASE': 'devnet'}, {'WALLETSLIP_BASE': '/dev net'},
+                                 {'WALLETSLIP_SWITCH': '/devnet/'}, {'WALLETSLIP_SWITCH': 'https://x/,/devnet/'}])
+def test_a_wrong_folder_or_switch_stops_the_app(env):
+    assert pages_with(env).returncode != 0

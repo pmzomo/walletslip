@@ -233,7 +233,10 @@ proxy's read timeout to at least 5 minutes. Check the settings in `.env.example`
 ## Try it with test money
 
 You can try every step, including paying and signing, without spending anything. Devnet is Solana's public test network,
-and its coins are free and worth nothing. Stop WalletSlip, then start it with `SOLANA_NETWORK` set:
+and its coins are free and worth nothing. On the live app, choose **Free test money** when it asks, or use the
+Mainnet / Devnet switch at the top of any page. The Devnet copy is at https://wslip.sayaricyber.co.ke/devnet/.
+
+To run a Devnet copy yourself, stop WalletSlip, then start it with `SOLANA_NETWORK` set:
 
 ```sh
 SOLANA_NETWORK=devnet PORT=8021 .venv/bin/walletslip          # macOS or Linux
@@ -249,6 +252,11 @@ free test USDC from https://faucet.circle.com for the first account, then pay th
 A Devnet copy counts test USDC and test SOL only, and values them at CoinGecko's real prices to show how it works. It
 says "test money" on every page, in every printed statement and in every message it asks a wallet to sign. The normal app
 refuses its statements and receipts.
+
+The live app runs both copies at one address. The Devnet copy is started with `WALLETSLIP_BASE=/devnet`, so every link
+and request on its pages starts with that folder, and the web server sends `/devnet/` to it. Both copies are started with
+`WALLETSLIP_SWITCH=/,/devnet/`, which adds the switch at the top of each page and, on the main page, asks once per visit
+which money to use.
 
 ## Tests
 

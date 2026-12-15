@@ -63,6 +63,10 @@ export function month(text) {
 }
 
 // A Devnet copy of WalletSlip marks its pages (see network.py). Explorers show mainnet unless the link says otherwise.
+// A copy served from a folder, such as /devnet, says so on its pages; every link and request then starts with it.
+export const base = () => globalThis.document?.documentElement?.dataset?.base || '';
+export const home = () => `${globalThis.location?.origin ?? ''}${base()}`;
+
 export const cluster = () => (document.documentElement?.dataset?.network === 'devnet' ? '?cluster=devnet' : '');
 
 export function explorer(kind, id, label) {
@@ -73,12 +77,12 @@ export function explorer(kind, id, label) {
 // A live receipt for one payment. The wallet and currency go after the "#", which browsers never send to a server.
 export function receiptLink(signature, wallet, currency) {
   const extra = new URLSearchParams({ ...(currency && currency !== 'usd' ? { in: currency } : {}), for: wallet });
-  return h('a', { href: `/receipt/${encodeURIComponent(signature)}#${extra}`, class: 'receipt-link', target: '_blank',
+  return h('a', { href: `${base()}/receipt/${encodeURIComponent(signature)}#${extra}`, class: 'receipt-link', target: '_blank',
     rel: 'noopener' }, 'Receipt');
 }
 
 // A signed receipt's link. Everything after the "#" stays in the browser.
-export function signedLink({ claim, signatures }, currency, origin = location.origin) {
+export function signedLink({ claim, signatures }, currency, origin = home()) {
   const extra = new URLSearchParams();
   if (currency && currency !== 'usd') extra.set('in', currency);
   extra.set('for', claim.to);
@@ -156,7 +160,7 @@ async function send(url, body, signal, wait, read, method = 'POST') {
   const abort = () => stop.abort();
   if (stop) signal?.addEventListener('abort', abort);
   try {
-    const response = await fetch(url, method === 'GET' ? { signal: stop ? stop.signal : signal }
+    const response = await fetch(url.startsWith('/') ? `${base()}${url}` : url, method === 'GET' ? { signal: stop ? stop.signal : signal }
       : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
         signal: stop ? stop.signal : signal });
     if (!response.ok) {

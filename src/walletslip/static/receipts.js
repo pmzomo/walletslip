@@ -1,7 +1,7 @@
 // Signed receipts pasted on the statement page: which payment each link is for, what WalletSlip's check of it means,
 // and the cursor of a field being typed in while the list is drawn again. Nothing here touches the page, so it can be
 // tested on its own.
-import { group, signedBy, signedFrom, when } from './common.js';
+import { base, group, signedBy, signedFrom, when } from './common.js';
 
 export const RECEIPT_WAIT = 60_000;   // milliseconds to wait for WalletSlip to check one receipt
 export const BATCH_WAIT = 180_000;    // and for all the receipts pasted at once
@@ -42,7 +42,8 @@ export function matchReceipt(line, scan) {
   } catch {  // broken percent signs, such as "%E0%A4%A"
     return { problem: 'This link is damaged. Copy it again from the payment\'s receipt.' };
   }
-  const tx = path.match(/^\/receipt\/([1-9A-HJ-NP-Za-km-z]{80,90})$/)?.[1];
+  const tx = path.startsWith(`${base()}/receipt/`)
+    && path.slice(base().length).match(/^\/receipt\/([1-9A-HJ-NP-Za-km-z]{80,90})$/)?.[1];
   const found = tx && signedFrom(new URLSearchParams(url.hash.slice(1)), tx);
   if (!found) {
     return { problem: 'This link is not a signed receipt. Open the payment\'s receipt, add what it was for and sign it.' };
