@@ -225,6 +225,18 @@ function qrPart() {
   }
 }
 
+// A receipt for a payment must be signed by the receiver or the payer before it is shared, saved or printed: their
+// signature is the proof that one side agrees what the payment was for. A receipt nobody can sign (a swap and the
+// like) has no other side, so it is shared as before.
+const mustSign = () => Boolean(receipt?.signing) && !['one', 'both'].includes(checked?.overall);
+
+function renderSharing() {
+  const locked = mustSign();
+  for (const id of ['share', 'copy', 'print']) $(`#${id}`).disabled = locked;
+  $('#share-hint').hidden = !locked;
+  document.body.classList.toggle('unsigned-receipt', locked);
+}
+
 // What the receiver or the payer can do next: add the details and sign, countersign, or share.
 function renderSigning() {
   const box = $('#signing');
@@ -359,11 +371,12 @@ function render(data) {
     signedPart(), facts(), table(), swapNote(), ...valuation(), ...notes(), everyone(),
     h('p', { class: 'source' }, 'Price data by ', PRICE_SOURCE(), receipt.currency === 'kes' ? bankSource() : '',
       '. This receipt is read again from Solana and CoinGecko every time its link is opened, so it cannot be edited.'),
-    h('div', { class: 'check-row' }, qrPart(),
+    mustSign() ? null : h('div', { class: 'check-row' }, qrPart(),
       h('p', { class: 'hint check-link' }, 'Check this receipt: ', h('a', { href: location.href }, location.href))),
   ].filter(Boolean));
   document.title = `${headline()} | WalletSlip receipt`;
   renderSigning();
+  renderSharing();
   $('#done').hidden = false;
   $('#receipt').focus();
 }
@@ -427,6 +440,7 @@ function ask(event) {
 }
 
 async function share() {
+  if (mustSign()) return showAlert('Sign the receipt first. Then you can share it.');
   const url = location.href;
   if (navigator.share) {
     try {
@@ -440,6 +454,7 @@ async function share() {
 }
 
 async function copy() {
+  if (mustSign()) return showAlert('Sign the receipt first. Then you can copy its link.');
   try {
     await navigator.clipboard.writeText(location.href);
     $('#copied').textContent = 'The link was copied.';
@@ -454,7 +469,8 @@ async function start() {
   $('#ask button[type=submit]').disabled = false;  // a click before this script ran would have reloaded the page
   $('#share').addEventListener('click', share);
   $('#copy').addEventListener('click', copy);
-  $('#print').addEventListener('click', () => window.print());
+  $('#print').addEventListener('click', () => (mustSign() ? showAlert('Sign the receipt first. Then you can save it '
+    + 'as a PDF.') : window.print()));
   try {
     const answer = await getJson('/api/options', QUICK_WAIT);
     $('#currency').replaceChildren(...Object.entries(answer.currencies)

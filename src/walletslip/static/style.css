@@ -268,3 +268,9 @@ footer p { margin: 6px 0; }
   body.unsigned-statement #step-3 { display: none !important; }
   body.unsigned-statement main::before { content: "This statement is not signed yet. Sign it with your wallet in WalletSlip, then save it as a PDF."; display: block; padding: 24px 0; font-size: 18pt; }
 }
+
+/* A payment's receipt never prints before one side has signed it. */
+@media print {
+  body.unsigned-receipt #done { display: none !important; }
+  body.unsigned-receipt main::before { content: "This receipt is not signed yet. Sign what the payment was for in WalletSlip, then save it as a PDF."; display: block; padding: 24px 0; font-size: 18pt; }
+}

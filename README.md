@@ -21,7 +21,9 @@ WalletSlip:
 6. **Makes a receipt** for any single Solana transaction: what moved, what it was worth when it happened and today, the
    network fee, and links to the transaction on Solana Explorer and Solscan. Paste a transaction link from your wallet
    app and share the receipt's link. It is read again from Solana and CoinGecko every time it is opened, so it cannot
-   be edited.
+   be edited. A receipt for a payment must first be signed by the receiver or the payer: its link, QR code and PDF
+   unlock only after that, so the other side gets a link they can check and sign too. A swap has no other side, so its
+   receipt is shared straight away.
 7. **Lets both sides sign what a payment was for.** On a receipt for a payment, add the invoice number and what it was
    for, and sign them with your wallet. The payer can countersign the same details. Anyone with the link sees three
    checks: the payment matches Solana exactly, the receiver's signature matches, and the payer's signature matches. The
