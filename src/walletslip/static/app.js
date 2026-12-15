@@ -397,8 +397,8 @@ function drawReview() {
   const likely = scan.payments.filter((p) => p.suggested);
   const unsure = scan.payments.filter((p) => !p.suggested);
   $('#found').textContent = scan.payments.length
-    ? `We checked every transaction from ${scan.first} to ${scan.last} and found ${scan.payments.length} amounts that `
-      + 'arrived in a supported asset.'
+    ? `We checked every transaction from ${scan.first} to ${scan.last} and found ${scan.payments.length} `
+      + `${scan.payments.length === 1 ? 'amount that' : 'amounts that'} arrived in a supported asset.`
     : `We checked every transaction from ${scan.first} to ${scan.last} and found no payments in a supported asset.`;
   const depegged = likely.filter((p) => p.note);
   const unpriced = scan.payments.filter((p) => p.value === null);

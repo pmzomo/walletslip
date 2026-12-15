@@ -29,7 +29,28 @@ WalletSlip:
    place: you sign, the receipt is checked and attached, and the payer can countersign on the same device or from a
    link you send them. Nothing is saved: the details travel in the link.
 
-<!-- Before publishing: add 2 to 4 screenshots of a real wallet that its owner has agreed to show. -->
+## Screenshots
+
+The first picture is the live app, which reads Solana mainnet. The others come from a copy running on Solana Devnet
+with free test money (see [Try it with test money](#try-it-with-test-money)): the yellow bar says so, and the coins
+have no value. Prices are CoinGecko's real prices.
+
+**Find your payments** (live app)
+
+![WalletSlip's first step: paste a wallet address, choose the period and the currency](docs/screenshots/walletslip-start.png)
+
+**Choose your income:** each payment valued at the CoinGecko price closest to when it arrived (test money)
+
+![A 5 USDC test payment valued at 5.00 USD, with the time of the price used](docs/screenshots/walletslip-income.png)
+
+**A receipt for one transaction:** what moved, what it was worth then and today, the network fee, and how it was valued
+(test money)
+
+![A receipt for 5 test USDC, read from Solana Devnet and valued with CoinGecko prices](docs/screenshots/walletslip-receipt.png)
+
+**Both sides sign what a payment was for** (test money)
+
+![The form to add an invoice number and what the payment was for, then sign it with a wallet](docs/screenshots/walletslip-sign.png)
 
 ## Run it
 
