@@ -463,9 +463,16 @@ async function create(event) {
 function renderMade() {
   const { payload, fingerprint, signature } = made;
   $('#sign-box').classList.toggle('good', Boolean(signature));
-  $('#sign-box').querySelector('strong').textContent = signature ? 'Signed' : 'Sign it so people can trust it';
+  // A signed receipt covers one payment, and connecting a wallet signs nothing: the statement needs its own signature.
+  const receipts = payload.payments.filter((row) => row.receipt).length;
+  $('#sign-box').querySelector('strong').textContent = signature ? 'Signed'
+    : receipts ? 'One more signature: the whole statement' : 'Sign it so people can trust it';
   $('#sign-box').querySelector('p').textContent = !signature
-    ? 'Your wallet app will ask you to approve a message. It is free and cannot move your money.'
+    ? (receipts ? `Your ${receipts === 1 ? 'signed receipt covers one payment' : `${receipts} signed receipts each cover `
+      + 'one payment'}. This signature covers the statement itself: every payment, value and total, so any change `
+      + 'fails the check. ' : 'Connecting a wallet only shares its address. This signature covers every payment, '
+      + 'value and total, so any change fails the check. ')
+      + 'Your wallet app will ask you to approve a message. It is free and cannot move your money.'
     : made.link ? 'Your statement is signed. Its PDF has a link that checks it, and you can also download the file. '
       + 'Any change to it will fail the check.'
       : 'Your statement is signed. Any change to it will fail the check. Download the file now.';
@@ -479,8 +486,10 @@ function renderExtras(payload) {
   const assets = payload.totals.by_asset.filter((row) => scan.today[row.asset]);
   const complete = assets.length === payload.totals.by_asset.length;
   const now = assets.reduce((sum, row) => sum + Number(row.amount) * Number(scan.today[row.asset]), 0);
+  const others = Object.entries(options.currencies).filter(([code]) => code !== payload.currency);
   const choose = h('select', { id: 'local', onchange: showLocal }, h('option', { value: '' }, 'Choose a currency'),
-    Object.entries(options.today_only).map(([code, name]) => h('option', { value: code }, name)));
+    [...others, ...Object.entries(options.today_only)].map(([code, name]) => h('option', { value: code },
+      `${name} (${code.toUpperCase()})`)));
   const box = h('div', {}, h('h3', {}, 'For reference'),
     h('p', { class: 'hint' }, 'These use today\'s prices. They are not part of your statement, and they are not what '
       + 'you were paid.'));
@@ -510,8 +519,10 @@ async function showLocal(event) {
     if (event.target.value !== code || mine !== session) return;
     const total = (Number(made.payload.totals.value) * Number(answer.per_usd)).toFixed(2);
     target.textContent = `About ${money(total, code)} at today's rate (1 USD = ${group(answer.per_usd)} `
-      + `${code.toUpperCase()}). We do not have past rates for this currency, so this is not its value when `
-      + 'you were paid.';
+      + `${code.toUpperCase()}). ` + (code in options.currencies
+      ? 'This is today\'s rate, not the rate on the days you were paid. To value each payment at its own day\'s '
+        + 'rate, choose this currency in step 1.'
+      : 'We do not have past rates for this currency, so this is not its value when you were paid.');
   } catch (error) {
     if (event.target.value !== code || mine !== session) return;
     target.textContent = error.message || 'Today\'s rate is not available. Please try again.';

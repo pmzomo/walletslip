@@ -297,7 +297,8 @@ def create_app(settings: Settings | None = None, reader: Reader | None = None,
 
     @app.get('/api/rate/{code}')
     def rate(code: str):
-        if code not in TODAY_ONLY:
+        # Today's rate, for the total shown "for reference": any currency WalletSlip knows except the dollar itself.
+        if code not in TODAY_ONLY and (code not in CURRENCIES or code == 'usd'):
             raise statement.StatementError('Choose a currency from the list.')
         return {'code': code, 'per_usd': statement.plain(round(prices.usd_rate_today(code), 4))}
 

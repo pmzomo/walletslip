@@ -127,7 +127,8 @@ def test_busy_prices_say_to_try_again(client, rpc, gecko):
 
 def test_today_only_currencies(client):
     assert client.get('/api/rate/ugx').json() == {'code': 'ugx', 'per_usd': '3700'}
-    for code in ('usd', 'kes'):
+    assert client.get('/api/rate/kes').json() == {'code': 'kes', 'per_usd': '129.2'}   # today's rate, for reference
+    for code in ('usd', 'xyz', 'KES'):
         assert client.get(f'/api/rate/{code}').status_code == 422
     options = client.get('/api/options').json()
     assert options['currencies'] == CURRENCIES and options['today_only'] == TODAY_ONLY
