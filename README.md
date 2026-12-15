@@ -31,13 +31,15 @@ WalletSlip:
 
 ## Screenshots
 
-The first picture is the live app, which reads Solana mainnet. The others come from a copy running on Solana Devnet
-with free test money (see [Try it with test money](#try-it-with-test-money)): the yellow bar says so, and the coins
-have no value. Prices are CoinGecko's real prices.
+All pictures are from the live app. It reads Solana mainnet, and its Devnet copy at
+[/devnet/](https://wslip.sayaricyber.co.ke/devnet/) uses free test money (see
+[Try it with test money](#try-it-with-test-money)). The last three come from the Devnet copy: the yellow bar says so,
+and the coins have no value. Prices are CoinGecko's real prices.
 
-**Find your payments** (live app)
+**Real payments or free test money:** the first visit asks which to use, and the switch at the top of every page changes
+it at any time
 
-![WalletSlip's first step: paste a wallet address, choose the period and the currency](docs/screenshots/walletslip-start.png)
+![WalletSlip asks which money to use: real payments on Solana mainnet, or free test money on Solana Devnet](docs/screenshots/walletslip-choose.png)
 
 **Choose your income:** each payment valued at the CoinGecko price closest to when it arrived (test money)
 
