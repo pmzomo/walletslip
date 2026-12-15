@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { Checks, LINK_LIMIT, MAX_BYTES, checkLink, fromAddress, pack, unpack }
+import { Checks, LINK_LIMIT, MAX_BYTES, checkLink, fromAddress, linkInPdf, pack, unpack }
   from '../../src/walletslip/static/link.js';
 import { walletAppLinks } from '../../src/walletslip/static/wallet.js';
 
@@ -73,3 +73,18 @@ test("a link's check ends when the address stops holding a statement; a file's c
   assert.equal(checks.unlink(), false);  // so the address changing then leaves the file's check alone
   assert.equal(checks.current(file), true);
 });
+
+test('the check link is read from inside a PDF, as browsers write it, escaped or in hex', async () => {
+  const link = await checkLink(statement, 'https://walletslip.example/devnet');
+  const packed = fromAddress(link.slice(link.indexOf('#')));
+  const hex = [...link].map((c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+  const pdf = (uri) => `%PDF-1.4\n1 0 obj\n<< /Type /Annot /Subtype /Link /A << /S /URI /URI ${uri} >> >>\nendobj\n%%EOF`;
+  assert.equal(linkInPdf(pdf(`(${link})`)), packed);
+  assert.equal(linkInPdf(pdf(`<${hex}>`)), packed);
+  assert.equal(linkInPdf(pdf(`(${link.replace('verify', 'ver\\\nify').replace('#', '\\043')})`)), packed);
+  assert.deepEqual(await unpack(linkInPdf(pdf(`(${link})`))), statement);
+  // other links in the PDF are not check links, and a PDF with none gives nothing
+  assert.equal(linkInPdf(pdf('(https://explorer.solana.com/tx/abc\\(1\\))')), null);
+  assert.equal(linkInPdf('%PDF-1.4 no links here'), null);
+});
+

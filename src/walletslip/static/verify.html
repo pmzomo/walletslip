@@ -20,13 +20,13 @@
   <section class="hero">
     <p class="kicker">For landlords, lenders and anyone who needs to check</p>
     <h1>Check a statement.</h1>
-    <p class="lead">Click the check link in the PDF you were sent, or choose the <strong>file</strong> that came with it. A printed copy cannot be checked. We read every payment from Solana again and work out its value again. We do not save the file.</p>
+    <p class="lead">Click the check link in the PDF you were sent, or choose that <strong>PDF</strong> or the <strong>file</strong> that came with it. A printed copy cannot be checked. We read every payment from Solana again and work out its value again. We do not save the file.</p>
   </section>
   <div id="alert" class="alert" role="alert" hidden></div>
   <noscript><div class="alert">WalletSlip needs JavaScript to run. Please turn it on.</div></noscript>
   <section class="card">
-    <input class="away" type="file" id="file" accept=".json,application/json">
-    <label class="drop" id="drop" for="file"><strong>Choose a WalletSlip file</strong><span>or drop it here. It ends in .json</span></label>
+    <input class="away" type="file" id="file" accept=".pdf,application/pdf,.json,application/json">
+    <label class="drop" id="drop" for="file"><strong>Choose the PDF or the WalletSlip file</strong><span>or drop it here: the signed statement's PDF, or the file that ends in .json</span></label>
   </section>
   <section id="working" class="card center" aria-live="polite" hidden><h2 id="work-title">Checking…</h2><progress aria-labelledby="work-title"></progress><p class="hint">This can take a minute or two. Please keep this page open.</p></section>
   <section id="report" hidden>

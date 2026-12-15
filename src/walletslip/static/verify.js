@@ -1,8 +1,9 @@
 import { $, STATEMENT_WAIT, h, jumpsWithin, money, postJson, renderStatement, senders, showAlert, skipKeepsAddress }
   from './common.js';
-import { Checks, fromAddress, unpack } from './link.js';
+import { Checks, fromAddress, linkInPdf, unpack } from './link.js';
 
 const MAX_BYTES = 900_000;
+const MAX_PDF_BYTES = 20_000_000;  // a PDF also holds fonts and pictures
 const checks = new Checks();  // which check the page shows: a newer file or link replaces an older one
 const VERDICTS = {
   verified: ['Verified', 'Every check passed. Please also read what this does not prove, below.'],
@@ -51,13 +52,34 @@ async function check(file) {
   const mine = begin(false);
   // The address must not keep a link's statement while a file is shown: reloading or sharing it would bring that back.
   if (fromAddress(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+  // The PDF of a signed statement holds its check link: check the statement in that link, as a click on it would.
+  if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
+    if (file.size > MAX_PDF_BYTES) return showAlert('That PDF is too big to be a WalletSlip statement.');
+    const text = new TextDecoder('latin1').decode(await file.arrayBuffer());
+    if (!checks.current(mine)) return;
+    if (!text.startsWith('%PDF')) return showAlert('That file is not a PDF.');
+    const packed = linkInPdf(text);
+    if (!packed) {
+      return showAlert('This PDF has no check link. Only the PDF of a signed statement has one. Ask for that PDF, or '
+        + 'for the file that ends in .json.');
+    }
+    let statement;
+    try {
+      statement = await unpack(packed);
+    } catch (error) {
+      if (checks.current(mine)) showAlert(error.message);
+      return;
+    }
+    if (checks.current(mine)) await checkStatement(statement, mine);
+    return;
+  }
   if (file.size > MAX_BYTES) return showAlert('That file is too big to be a WalletSlip statement.');
   let document;
   try {
     document = JSON.parse(await file.text());
   } catch {
     if (checks.current(mine)) {
-      showAlert('That is not a WalletSlip file. Ask for the file that ends in .json, not the PDF.');
+      showAlert('That is not a WalletSlip file. Choose the statement\'s PDF, or the file that ends in .json.');
     }
     return;
   }

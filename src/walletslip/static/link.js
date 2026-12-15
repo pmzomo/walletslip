@@ -59,6 +59,32 @@ export async function checkLink(statement, origin) {
 }
 
 // The packed statement in a Check page address, or null when there is none.
+// The statement in a check link written into a PDF, or null. Browsers save a link's address in the PDF as a plain
+// "/URI" entry, so it can be read without a PDF library. Takes the PDF's bytes as text, one character per byte.
+export function linkInPdf(text) {
+  const found = [];
+  for (const [, raw] of text.matchAll(/\/URI\s*\(((?:\\[\s\S]|[^\\)])*)\)/g)) found.push(pdfString(raw));
+  for (const [, hex] of text.matchAll(/\/URI\s*<([0-9A-Fa-f\s]*)>/g)) found.push(hexString(hex));
+  for (const url of found) {
+    const at = url.indexOf('/verify#s=');
+    if (at >= 0) return url.slice(at + '/verify#s='.length);
+  }
+  return null;
+}
+
+const ESCAPES = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', '\n': '', '\r': '' };
+function pdfString(raw) {
+  return raw.replace(/\\([0-7]{1,3}|[\s\S])/g, (_, c) => (/^[0-7]/.test(c) ? String.fromCharCode(parseInt(c, 8))
+    : ESCAPES[c] ?? c));
+}
+
+function hexString(hex) {
+  const digits = hex.replace(/\s/g, '');
+  let text = '';
+  for (let i = 0; i < digits.length; i += 2) text += String.fromCharCode(parseInt(digits.slice(i, i + 2).padEnd(2, '0'), 16));
+  return text;
+}
+
 export function fromAddress(hash) {
   return typeof hash === 'string' && hash.startsWith('#s=') ? hash.slice(3) : null;
 }
