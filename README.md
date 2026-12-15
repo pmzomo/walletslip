@@ -225,7 +225,7 @@ proxy's read timeout to at least 5 minutes. Check the settings in `.env.example`
 - [CoinGecko API](https://www.coingecko.com/en/api): prices for every payment, then and today.
 - [Frankfurter](https://frankfurter.dev): the Central Bank of Kenya's exchange rates, for KES.
 - [chainkit](https://github.com/pmzomo/chainkit) (`solana-chainkit` on PyPI): our own open source Solana library,
-  developed and published separately before the hackathon (0.1.0 on 25 November 2026). Used here for
+  developed and published separately (0.1.0 on 25 November 2026). Used here for
   reading payments from Solana.
 - [solders](https://github.com/kevinheavey/solders), [FastAPI](https://fastapi.tiangolo.com),
   [Requests](https://requests.readthedocs.io) and [Uvicorn](https://www.uvicorn.org).
@@ -275,7 +275,7 @@ Without an API key, they can take several minutes.
 | `src/walletslip/static/` | Contains the pages. There is no build step |
 | `src/walletslip/static/link.js` | Packs a signed statement into a check link, and safely unpacks one |
 
-Built during CoinGecko's Long Tail hackathon. WalletSlip is not connected
+WalletSlip is not connected
 to or endorsed by CoinGecko or the Solana Foundation.
 
 Copyright 2026 Peter Nzomo. Licence: [Apache 2.0](LICENSE). See also [NOTICE](NOTICE).
