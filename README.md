@@ -31,6 +31,10 @@ WalletSlip:
    payment was for and who signed. While choosing your income, "Create signed receipt" on a payment does all of it in
    place: you sign, the receipt is checked and attached, and the payer can countersign on the same device or from a
    link you send them. Nothing is saved: the details travel in the link.
+8. **Requires a wallet signature before anything leaves the page.** A statement's PDF, file and spreadsheet unlock only
+   after its wallet signs it, and a payment's receipt can be shared, saved or printed only after the receiver or the
+   payer signs it. So every copy that leaves WalletSlip carries a signature anyone can check, and that signature is the
+   proof that the document belongs to the wallet's owner. The same rule applies on mainnet and on Devnet.
 
 ## Screenshots
 
